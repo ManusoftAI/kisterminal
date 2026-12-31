@@ -119,5 +119,6 @@ With Node.js 22 or newer: `npm ci && npm run build && npm test`, and `npm run de
 - Over `http://` there is no `navigator.clipboard`. Test copying with an address other than `localhost`.
 - On iOS a screen keyboard changes only the visual viewport, hence `--kt-viewport-height`.
 - `oscLinkAt` in `links.ts` and the part for iPhone Mirroring in `createTerm.ts` use the insides of xterm.js, so its version is pinned.
+- A newer tmux may ask the terminal something new. `tests/browser` uses the tmux of the newest Alpine and notices; `docker pull node:22-alpine` first.
 - `agents/claude.ts` reads files of Claude Code whose format is not documented. After an update of Claude Code look there first.
 - In browser tests the WebGL renderer draws no text into the page. The tests switch it off to be able to read.

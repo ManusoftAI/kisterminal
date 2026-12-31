@@ -63,6 +63,16 @@ export function createTerm(host: HTMLElement, hooks: TermHooks): { term: Termina
   term.loadAddon(new Unicode11Addon());
   term.unicode.activeVersion = "11";
 
+  // tmux 3.8 asks which modes the terminal knows. xterm.js could answer, but esbuild (Vite) breaks that function
+  // when it minifies 6.0.0: "i is not defined", and nothing is drawn any more. Only this mode matters to tmux.
+  for (const prefix of ["?", undefined]) {
+    term.parser.registerCsiHandler({ prefix, intermediates: "$", final: "p" }, ([mode]) => {
+      const state = prefix && mode === 2026 ? (term.modes.synchronizedOutputMode ? 1 : 2) : 0; // 0 = unknown
+      hooks.input(`\x1b[${prefix ?? ""}${mode};${state}$y`);
+      return true;
+    });
+  }
+
   term.open(host);
   try {
     const webgl = new WebglAddon();
