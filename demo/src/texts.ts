@@ -21,7 +21,7 @@ export interface Texts {
 
 export const TEXTS: Record<Lang, Texts> = {
   en: {
-    banner: "Demo. The page is real, the computer behind it is played.",
+    banner: "Demo: the page is real, the computer is played.",
     cut: "Cut the connection",
     welcome: ["Welcome to a computer that does not exist.", "", "Try \x1b[1magent\x1b[0m, \x1b[1mcount\x1b[0m or \x1b[1mhelp\x1b[0m."],
     help: [
@@ -51,7 +51,7 @@ export const TEXTS: Record<Lang, Texts> = {
     },
   },
   de: {
-    banner: "Demo. Die Seite ist echt, der Rechner dahinter ist gespielt.",
+    banner: "Demo: Die Seite ist echt, der Rechner gespielt.",
     cut: "Verbindung kappen",
     welcome: ["Willkommen auf einem Rechner, den es nicht gibt.", "", "Probier \x1b[1magent\x1b[0m, \x1b[1mcount\x1b[0m oder \x1b[1mhelp\x1b[0m."],
     help: [

@@ -243,6 +243,8 @@ function drawAnswer(markdown: string): Line[] {
     }
     const lead = first ? "● " : "  ";
     first = false;
-    return [{ text: l ? lead + l : "", code, indent: "  " }];
+    const line = { text: l ? lead + l : "", code, indent: "  " };
+    // Claude Code keeps a row for the scroll bar below code that is cut
+    return code && l.length > 60 ? [line, { text: "" }] : [line];
   });
 }

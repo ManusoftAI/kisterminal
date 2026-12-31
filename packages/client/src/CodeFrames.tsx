@@ -87,9 +87,9 @@ function layout(term: Terminal, box: HTMLElement, { blocks, rules }: AgentCode, 
     let btnTop: number;
     let btnHeight = Math.min(ch, BTN_HEIGHT);
     if (header) {
-      btnTop = 3;
-      if (free(f.top)) btnHeight = BTN_HEIGHT;
-      else btnHeight = ch - 5;
+      const room = free(f.top);
+      btnHeight = room ? BTN_HEIGHT : Math.max(14, ch - 5); // the icon needs 12
+      btnTop = room ? 3 : Math.min(3, ch - 2 - btnHeight);
     } else if (free(f.top)) {
       btnTop = 1;
       if (f.bottom > f.top && free(f.top + 1)) btnHeight = BTN_HEIGHT;
