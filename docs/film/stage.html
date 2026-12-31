@@ -1,0 +1,141 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>kisterminal, the film</title>
+<style>
+  * { box-sizing: border-box; }
+  /* That is what the file of Montserrat Medium calls itself */
+  body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #000; color: #f4f3f1; font-family: "Montserrat Thin"; font-weight: 500; }
+  body > * { position: absolute; }
+  #caption { left: 0; right: 0; top: 0; padding: 34px 0 22px; text-align: center; background: #000; z-index: 2; font-size: 34px; letter-spacing: -0.01em; }
+  #laptop { left: 128px; top: 108px; width: 1024px; height: 576px; transform-origin: 50% 100%; }
+  .screen { position: absolute; inset: 0; overflow: hidden; background: #0d0d0d; border: 1px solid #ffffff26; border-radius: 16px; }
+  iframe { border: 0; transform-origin: 0 0; background: #0d0d0d; }
+  #laptop iframe { width: 800px; height: 450px; transform: scale(1.28); }
+  #base { position: absolute; left: -46px; right: -46px; bottom: -14px; height: 14px; border-radius: 3px 3px 14px 14px; background: #2c2b29; }
+  #phone { left: 484px; top: 112px; transform-origin: 50% 0; width: 312px; height: 600px; padding: 9px; border-radius: 44px; background: #2c2b29; }
+  #phone .screen { inset: 9px; border-radius: 36px; border: 0; }
+  #phone iframe { width: 368px; height: 728px; transform: scale(0.8); }
+  #copied { left: 50%; transform: translateX(-50%); bottom: 46px; max-width: 900px; padding: 14px 20px; border-radius: 12px; background: #f4f3f1; color: #0d0d0d; font: 15px/1.5 "JetBrains Mono"; }
+  #hand { z-index: 3; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #ff5a36cc; border: 2px solid #fff; }
+  #card { z-index: 4; inset: 0; display: grid; place-content: center; justify-items: center; background: #000; }
+  #card img { width: 620px; }
+  #card p { margin: 34px 0 0; font-size: 30px; }
+  #card small { margin-top: 18px; font: 22px "JetBrains Mono"; color: #ff5a36; }
+</style>
+<div id="caption"></div>
+<div id="laptop"><div class="screen"><iframe></iframe></div><div id="base"></div></div>
+<div id="phone"><div class="screen"><iframe name="phone"></iframe></div></div>
+<div id="copied"></div>
+<div id="hand"></div>
+<div id="card"><img src="/logo.svg" alt="" /><p></p><small></small></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const ease = (x) => ((x = Math.min(1, Math.max(0, x))), x * x * (3 - 2 * x));
+  const ramp = (t, from, to) => ease((t - from) / (to - from));
+  const during = (t, from, to, soft = 0.3) => Math.min(ramp(t, from, from + soft), 1 - ramp(t, to - soft, to));
+
+  const SECONDS = 34;
+  const CAPTIONS = [
+    [3.6, 6.2, "Your own computer, in a browser tab"],
+    [6.3, 9.0, "A shell or your agent, one click away"],
+    [9.2, 14.6, "The screen cuts long commands. The button copies all of it."],
+    [15.2, 19.6, "Close the laptop. It keeps running."],
+    [19.9, 24.6, "Carry on with the phone, right where it was"],
+    [24.8, 28.6, "Send files and fetch them"],
+  ];
+  const frame = (id) => document.querySelector(`#${id} iframe`);
+  const doc = (id) => frame(id).contentDocument;
+  const find = (id, css, words) => [...doc(id).querySelectorAll(css)].filter((e) => e.offsetParent && (!words || e.textContent.includes(words)));
+  const click = (id, css, words) => {
+    const [e] = find(id, css, words);
+    if (!e) throw new Error(`Nothing to click: ${css} ${words ?? ""}`);
+    e.click();
+  };
+  const shell = (name) => [...window.kisterminalDemo.sessions.values()].find((s) => s.id.startsWith(name)).shell;
+
+  /** The hand: when, where (an element of a device), and what a click does. */
+  const HAND = [
+    [5.6, "laptop", ".kt-new > .kt-btn"],
+    [6.9, "laptop", ".kt-new-menu button", "Demo agent"],
+    [12.0, "laptop", ".kt-code-copy"],
+    [14.9, "laptop", ".kt-tab", "shell"],
+    [23.0, "phone", ".kt-key", "^C"],
+    [25.9, "phone", ".kt-bar .kt-icon:nth-of-type(2)"],
+  ];
+  const typed = (at, name, words, gap = 0.09) => [...words].map((c, i) => [at + i * gap, () => shell(name).type(c)]);
+  const events = [
+    ...HAND.map(([at, device, css, words]) => [at, () => click(device, css, words)]),
+    ...typed(8.0, "demo-agent", "backup"),
+    [8.9, () => shell("demo-agent").type("\r")],
+    ...typed(15.4, "shell", "count"),
+    [16.0, () => shell("shell").type("\r")],
+    [19.4, () => load("phone")],
+    [19.7, () => find("phone", ".kt-tab", "shell")[0]?.click()],
+  ].sort((a, b) => a[0] - b[0]);
+
+  let last = "";
+  document.addEventListener("copied", (e) => (last = e.detail));
+  async function load(id) {
+    const f = frame(id);
+    f.src = "/demo/index.html?lang=en";
+    await new Promise((r) => (f.onload = r));
+    f.contentWindow.navigator.clipboard.writeText = async (t) => void (last = t);
+    f.contentWindow.document.execCommand = () => ((last = f.contentDocument.activeElement.value ?? last), true);
+    const style = f.contentDocument.createElement("style");
+    style.textContent = "header { display: none !important; } #root { padding-top: " + (id === "phone" ? 34 : 10) + "px !important; }";
+    f.contentDocument.head.append(style);
+  }
+  const settle = async () => { for (let i = 0; i < 3; i++) await new Promise((r) => window.realTimeout(r)); };
+
+  /** One step of the film; steps have to come in order. */
+  async function to(t) {
+    while (events.length && events[0][0] <= t) await events.shift()[1]();
+    for (const w of [window, ...["laptop", "phone"].map((id) => frame(id).contentWindow)]) w.tick?.(t * 1000);
+    await settle();
+
+    const c = CAPTIONS.find(([a, b]) => t >= a && t < b);
+    $("caption").textContent = c?.[2] ?? "";
+    $("caption").style.opacity = c ? during(t, c[0], c[1]) : 0;
+
+    const up = ramp(t, 3.0, 3.9), shut = ramp(t, 18.3, 19.1);
+    $("laptop").style.opacity = up * (1 - ramp(t, 19.0, 19.5));
+    $("laptop").style.transform = `translateY(${(1 - up) * 60}px)`;
+    $("laptop").firstElementChild.style.cssText = `transform-origin: 50% 100%; transform: perspective(1400px) rotateX(${88 * shut}deg); filter: brightness(${1 - 0.8 * shut})`;
+    const phone = ramp(t, 19.7, 20.4);
+    const pan = 296 * (ramp(t, 21.7, 22.4) - ramp(t, 24.4, 25.0)) + 110 * ramp(t, 25.9, 26.5);
+    $("phone").style.opacity = phone;
+    $("phone").style.transform = `translateY(${(1 - phone) * 90 - pan}px) scale(1.5)`;
+
+    $("copied").textContent = last;
+    $("copied").style.opacity = last ? during(t, 12.2, 14.6) : 0;
+
+    let next = HAND.findIndex(([at]) => at + 0.35 > t);
+    if (next < 0) next = HAND.length;
+    const spot = (i) => {
+      const [at, device, css, words] = HAND[i] ?? [];
+      const e = at && doc(device) && find(device, css, words)[0];
+      if (!e) return null;
+      const box = frame(device).getBoundingClientRect(), r = e.getBoundingClientRect(), k = box.width / frame(device).offsetWidth;
+      return [box.x + (r.x + r.width / 2) * k, box.y + (r.y + r.height / 2) * k];
+    };
+    const h = HAND[next];
+    const seen = h ? during(t, h[0] - 0.9, h[0] + 0.35, 0.2) : 0;
+    const here = seen && t <= h[0] ? spot(next) : null;
+    if (here) window.handAt = here;
+    if (window.handAt) {
+      const come = h ? 1 - ramp(t, h[0] - 0.9, h[0] - 0.15) : 0;
+      $("hand").style.left = `${window.handAt[0] + come * 90}px`;
+      $("hand").style.top = `${window.handAt[1] + come * 70}px`;
+    }
+    $("hand").style.opacity = seen;
+    $("hand").style.transform = `scale(${h && Math.abs(t - h[0]) < 0.12 ? 0.65 : 1})`;
+
+    const end = t > 20;
+    const [img, p, small] = $("card").children;
+    $("card").style.opacity = end ? ramp(t, 28.7, 29.3) : 1 - ramp(t, 2.8, 3.3);
+    img.style.opacity = end ? 1 : ramp(t, 0.2, 0.9);
+    p.textContent = end ? "Open source. Your computer, your shell." : "Your terminal, on every screen.";
+    p.style.opacity = end ? 1 : ramp(t, 1.0, 1.6);
+    small.textContent = end ? "github.com/ManusoftAI/kisterminal" : "";
+  }
+</script>

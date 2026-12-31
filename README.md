@@ -1,110 +1,96 @@
-# kisterminal (working title)
+<p align="center"><img src="docs/media/logo.svg" width="460" alt="kisterminal" /></p>
 
-A terminal for the browser that keeps running when the browser does not, made for
-Claude Code and for tablets and phones. Two packages for embedding it into an
-existing web app:
+**The terminal of your own computer, in any browser. It keeps running when the browser does not.** Start Claude Code or
+a long job at your desk, close the laptop, and carry on with the tablet or the phone, right where it was.
 
-- **`kisterminal-server`**: sessions, WebSocket, file exchange. Plain `node:http`,
-  also works as Express middleware.
-- **`kisterminal-client`**: the React view (tabs, terminal, touch keys, dialogs), in
-  English and German.
+[![A command is started on the laptop, the laptop is closed, and the phone shows how it goes on](docs/media/film.webp)](docs/media/film.mp4)
 
-Status: not published yet. There is no standalone app with a login so far, only
-the packages and a development page.
+<sub>The real interface with a played computer behind it, the same as in the [demo](https://manusoftai.github.io/kisterminal/). Click for the version with sound.</sub>
 
-## What it does
+**[Try the demo](https://manusoftai.github.io/kisterminal/)**: nothing to install, nothing leaves the page.
 
-- Every shell runs in **tmux on the host**. Closing the browser, losing WiFi or
-  restarting the web server only detaches it. Sessions from SSH can be picked up.
-- **Copy buttons on Claude Code's code blocks.** The text comes from the
-  transcript, because on the screen long lines are cut off.
-- **Touch:** key bar (Esc, Tab, sticky Ctrl, arrows …), swipe to scroll, tap to
-  open links, the view follows the on-screen keyboard.
-- Copy and paste even over plain `http://`, where browsers have no clipboard API.
-- **Upload and download** in one folder (`~/exchange`) and nowhere else.
-- Mac keyboards that type `@ [ ] { }` with Option, and iPhone Mirroring.
+## Why another one
 
-## Server
+Terminals in the browser exist. This one was made for two things they are bad at: **coding agents** and **touch screens**.
 
-```js
-import { createTerminal, containerHost } from "kisterminal-server";
+- **It keeps running.** Every shell lives in tmux on your computer. Closed tab, lost Wi-Fi, an update of kisterminal: you
+  only stop watching. Come back from any device, or from several at once.
+- **Copy buttons on the code of Claude Code.** On the screen long commands are cut or wrapped, and copying them by hand
+  breaks them. The button takes the original text.
+- **Made for fingers.** Swipe to scroll, tap a link to open it, and a row with the keys a screen keyboard lacks: Esc, Tab,
+  Ctrl, arrows. The page follows the keyboard when it slides in.
+- **Files in both directions.** Drop a screenshot on the terminal and its path is typed for you. Fetch results from
+  `~/exchange` on the phone.
+- **Copy and paste over plain `http://`**, where browsers normally refuse it.
+- **Your own menu.** Claude Code, Codex, Gemini CLI, OpenCode, `ssh` to another machine: every entry is one line in a
+  [text file](docs/settings.md#the-new-menu).
+- English and German, one password, no account, no cloud, no telemetry.
 
-const terminal = createTerminal({ authorize: (req) => isLoggedIn(req) });
-app.use(terminal.handler);                       // or: http.createServer(terminal.handler)
-server.on("upgrade", (req, socket, head) => {
-  if (!terminal.handleUpgrade(req, socket, head)) socket.destroy();
-});
+| | |
+|---|---|
+| ![Answer of an agent with copy buttons on both commands](docs/media/desktop.webp) | ![The same on a phone, with the row of keys](docs/media/phone.webp) |
+
+## Before you start: whoever logs in has a shell
+
+With the password somebody can do everything on your computer that you can do. So:
+
+- Use it at home or through a VPN such as WireGuard or Tailscale. **Do not make the port reachable from the internet.**
+- It speaks plain HTTP. In a network you share with strangers, [put HTTPS in front](docs/settings.md#https-and-the-way-home).
+- Take a long password. Without an answer the installer makes one up, and only this computer can open the page.
+
+More about it in [SECURITY.md](SECURITY.md).
+
+## Install
+
+```
+curl -fsSL https://raw.githubusercontent.com/ManusoftAI/kisterminal/main/install.sh | bash
 ```
 
-`authorize` has no default: **whoever passes it gets a shell.** Requests from
-foreign origins are rejected as well. All options are documented in
-`packages/server/src/index.ts`.
+For Linux and Mac, without sudo, everything ends up in `~/kisterminal`. It asks who may open the page and for a password, and starts
+kisterminal together with the computer. Then open the address it shows. On a phone, "Add to Home Screen" gives you an icon.
 
-### The "New" menu
+It needs git, curl, python3 and tmux 3.2 or newer, on Linux also make and g++; if something is missing, it tells you the command.
+Node.js 22 is loaded into the folder if you have none.
 
-Claude Code and Shell by default. `launchers` replaces the list; an entry opens a
-shell and types a command into it:
+| System | State |
+|---|---|
+| Ubuntu 22.04 and 24.04, Debian 12 and 13 | installation and all tests run there |
+| Other Linux with systemd | should work, not tested |
+| macOS | built for it, **not tested yet**: [tell us](https://github.com/ManusoftAI/kisterminal/issues) how it went |
+| Windows | inside WSL, not tested |
 
-```js
-launchers: async () => JSON.parse(await readFile("launchers.json", "utf8")),
-```
+Do you prefer to look first? `git clone https://github.com/ManusoftAI/kisterminal ~/kisterminal`, read [`install.sh`](install.sh),
+then start it there. Without questions, for scripts and agents: `./install.sh --yes --listen 0.0.0.0`.
 
-```json
-[
-  { "label": "Claude Code", "command": "claude", "icon": "sparkles" },
-  { "label": "Codex", "command": "codex", "cwd": "~/code", "icon": "bot" },
-  { "label": "Shell", "icon": "terminal" }
-]
-```
+**Let your agent do it:** "Install https://github.com/ManusoftAI/kisterminal for me, start with its AGENTS.md."
 
-As a function it is asked every time the menu opens, so the file can be edited
-without a restart. Broken entries are skipped with a warning. Icons: `sparkles`,
-`terminal`, `bot`, `code`, `server`, `shield`, `database`, `wrench`, `folder`.
+| Afterwards | |
+|---|---|
+| `kisterminal status` | is everything there, does it run, where to open it |
+| `kisterminal setup` | change an answer |
+| `kisterminal password` | a new password, logs everybody out |
+| `kisterminal logs`, `kisterminal restart` | watch the server, restart it; the shells keep running |
+| `kisterminal update` | get the newest version |
+| `kisterminal uninstall` | stop it and take it out of the autostart |
 
-### Copy buttons for other programs
+## Good to know
 
-Any program runs in here, but the copy buttons need to know it: where it keeps its
-transcript, and how it draws code. So far that is only Claude Code. A new one takes
-two small files, one in each package; `packages/server/src/agents/index.ts`
-explains how. The option `agents` picks the programs, `[]` switches the buttons off.
+- **Which agents get copy buttons?** So far only Claude Code. Codex and all others run in here like in any terminal, without the
+  buttons. An agent is [two small files](AGENTS.md#copy-buttons-for-another-agent), help is welcome.
+- **What ends a shell?** `exit`, ✕ → End, and a restart of the computer. Nothing else.
+- **Can I still use SSH?** Yes: `tmux -L kisterminal attach` shows the same shells. Or let kisterminal show
+  [your own tmux sessions](docs/settings.md#all-settings).
 
-The host needs tmux ≥ 3.4 (older versions are untested), bash and python3. By default shells open on the
-machine the server runs on. From a container use
-`host: containerHost({ user: "me" })`; it needs `privileged: true`, `pid: host`
-and systemd on the host.
+## Read on
 
-Node aborts requests after five minutes. For large uploads raise
-`server.requestTimeout`.
+| | |
+|---|---|
+| [docs/using.md](docs/using.md) | tabs, keys, touch, files, copying |
+| [docs/settings.md](docs/settings.md) | the menu, all settings, HTTPS, the way home |
+| [docs/embed.md](docs/embed.md) | the terminal as a part of your own web app: a server package and a React component |
+| [AGENTS.md](AGENTS.md) | for coding agents: install it, set it up, change it |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | bugs, ideas, pull requests |
 
-## Client
+From the same workshop: [Kiste](https://github.com/ManusoftAI/kiste), a small box you talk to, with the agent on your own computer behind it.
 
-```jsx
-import { TerminalView } from "kisterminal-client";
-import "kisterminal-client/style.css";
-
-<TerminalView visible={tab === "terminal"} lang="en" onUnauthorized={showLogin} />
-```
-
-Place it in a flex column. `menuItems` adds entries to the "New" menu
-that do something in the page, `extraTabs` adds tabs that are no shells, `--kt-*` variables set the colours.
-
-## Development
-
-```sh
-docker build -f dev/Dockerfile -t kisterminal-dev .
-docker run --rm kisterminal-dev npm test -w kisterminal-server
-docker run --rm kisterminal-dev npm test -w kisterminal-client
-./pack.sh <folder>     # build, test and pack both packages
-```
-
-`dev/server.mjs` is a page for trying things out. It has no login and only
-listens on 127.0.0.1.
-
-## Depends on internals
-
-These may break with an update and are the first places to look at:
-
-- `packages/server/src/agents/claude.ts` reads Claude Code's own files,
-  `packages/client/src/agents/claude.ts` knows how it draws code (checked with 2.1.358)
-- `oscLinkAt` in `packages/client/src/links.ts` and the iPhone Mirroring part of
-  `createTerm.ts` rely on xterm.js internals (6.0.0, pinned)
+[MIT](LICENSE)

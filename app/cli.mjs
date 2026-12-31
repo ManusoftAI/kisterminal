@@ -143,6 +143,7 @@ const COMMANDS = {
     run("bash", "install.sh", "--update");
   },
   uninstall() {
+    const { tmuxSocket: socket } = readConfig();
     service.uninstall();
     const link = join(homedir(), ".local/bin/kisterminal");
     if (existsSync(link)) rmSync(link);
@@ -150,7 +151,7 @@ const COMMANDS = {
       "Stopped and taken out of the autostart. Still there:",
       `  the program   ${ROOT}`,
       `  the settings  ${folder()}`,
-      "  shells that are open, end them with:  tmux -L kisterminal kill-server",
+      `  shells that are open, end them with:  tmux ${socket ? `-L ${socket} ` : ""}kill-server`,
     );
   },
   version: () => say(version()),

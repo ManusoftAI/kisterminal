@@ -1,0 +1,29 @@
+name: Demo
+on:
+  push:
+    branches: [main]
+    paths: [demo/**, packages/client/**, .github/workflows/demo.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: demo
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.page.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm ci && npm run demo && npm test -w kisterminal-demo
+      - uses: actions/upload-pages-artifact@v4
+        with: { path: demo/dist }
+      - id: page
+        uses: actions/deploy-pages@v4

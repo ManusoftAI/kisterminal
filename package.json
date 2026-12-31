@@ -7,7 +7,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "build": "npm run build -w kisterminal-server -w kisterminal-client -w kisterminal",
-    "test": "npm test -w kisterminal-server -w kisterminal-client -w kisterminal",
+    "test": "npm test -w kisterminal-server -w kisterminal-client -w kisterminal -w kisterminal-demo",
     "demo": "npm run build -w kisterminal-client -w kisterminal-demo"
   }
 }

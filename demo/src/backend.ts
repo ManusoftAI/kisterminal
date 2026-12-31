@@ -13,8 +13,22 @@ interface Session {
   answers: { id: string; text: string }[];
 }
 
-const sessions = new Map<string, Session>();
-const files = new Map<string, { blob: Blob; mtime: number }>();
+interface Computer {
+  sessions: Map<string, Session>;
+  files: Map<string, { blob: Blob; mtime: number }>;
+}
+/** Two of these pages side by side in one page (docs/film) show the same computer, like two devices would. */
+function computer(): Computer {
+  const fresh = (): Computer => ({ sessions: new Map(), files: new Map() });
+  try {
+    const parent = window.parent as Window & { kisterminalDemo?: Computer };
+    return parent === window ? fresh() : (parent.kisterminalDemo ??= fresh());
+  } catch {
+    return fresh(); // embedded in somebody else's page
+  }
+}
+const { sessions, files } = computer();
+const mine = new Set<FakeSocket>();
 let lang: Lang = "en";
 let offline = false;
 
@@ -92,6 +106,7 @@ class FakeSocket {
       this.onopen?.();
       const { shell, answers, sockets, id } = this.session;
       sockets.add(this);
+      mine.add(this);
       this.emit({ t: "attach", id, cols: shell.cols, rows: shell.rows, history: shell.screen() });
       this.emit({ t: "code", agent: "claude", texts: answers, reset: true });
     }, 60);
@@ -111,6 +126,7 @@ class FakeSocket {
     if (this.readyState === 3) return;
     this.readyState = 3;
     this.session?.sockets.delete(this);
+    mine.delete(this);
     this.onclose?.();
   }
 }
@@ -140,7 +156,7 @@ class FakeUpload {
 /** Everything goes on running, only nobody can see it for a while. */
 export function cutConnection(ms = 5000) {
   offline = true;
-  sessions.forEach((s) => [...s.sockets].forEach((ws) => ws.drop()));
+  [...mine].forEach((ws) => ws.drop());
   setTimeout(() => (offline = false), ms);
 }
 
@@ -149,7 +165,7 @@ export function install(language: Lang) {
   Object.entries(TEXTS[lang].files).forEach(([name, text], i) =>
     files.set(name, { blob: new Blob([text], { type: "text/plain" }), mtime: Date.now() - (i + 1) * 3_600_000 })
   );
-  create("shell");
+  if (!sessions.size) create("shell");
 
   const realFetch = window.fetch.bind(window);
   window.fetch = async (input, init) => {
