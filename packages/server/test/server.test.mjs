@@ -1,14 +1,14 @@
 // Needs tmux, bash and python3. Everything happens in a temporary home folder.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, appendFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync, appendFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { WebSocket } from "ws";
 
-const home = mkdtempSync(join(tmpdir(), "kisterminal-"));
+const home = realpathSync(mkdtempSync(join(tmpdir(), "kisterminal-"))); // on a Mac the temporary folder is a link
 process.env.HOME = home;
 process.env.SECRET_PASSWORD = "do-not-leak";
 delete process.env.XDG_CACHE_HOME;
@@ -110,7 +110,7 @@ test("a session: run, type, detach, adopt, kill", async () => {
   await a.ready;
   await until(() => a.out.includes("started-42"), "start command");
   a.send({ t: "in", d: 'tty; stty size; echo "[$SECRET_PASSWORD]"\r' });
-  await until(() => /\/dev\/pts\/\d+/.test(a.out) && a.out.includes("[]"), "terminal and clean environment");
+  await until(() => /\/dev\/(pts\/|ttys)\d+/.test(a.out) && a.out.includes("[]"), "terminal and clean environment");
   assert.ok(!a.out.includes("do-not-leak"));
   a.send({ t: "resize", cols: 90, rows: 20 });
   a.send({ t: "in", d: "sleep 0.3; stty size\r" });
