@@ -59,7 +59,7 @@ Node.js 22 is loaded into the folder if you have none.
 |---|---|
 | Ubuntu 22.04 and 24.04, Debian 12 and 13 | installation and all tests run there |
 | Other Linux with systemd | should work, not tested |
-| macOS | built for it, **not tested yet**: [tell us](https://github.com/ManusoftAI/kisterminal/issues) how it went |
+| macOS 26, Apple chip | installation, autostart and all tests run there; older ones and Intel are not tested |
 | Windows | inside WSL, not tested |
 
 Do you prefer to look first? `git clone https://github.com/ManusoftAI/kisterminal ~/kisterminal`, read [`install.sh`](install.sh),
