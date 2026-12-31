@@ -1,0 +1,352 @@
+@import "@xterm/xterm/css/xterm.css";
+
+/* Colours: set these variables on :root to match your own page. */
+:where(:root) {
+  --wt-page: #0d0d0d;
+  --wt-surface: #1a1a19;
+  --wt-surface-2: #232322;
+  --wt-ink: #ffffff;
+  --wt-ink-2: #c3c2b7;
+  --wt-ink-3: #898781;
+  --wt-border: rgba(255, 255, 255, 0.1);
+  --wt-accent: #3987e5;
+  --wt-accent-soft: rgba(57, 135, 229, 0.14);
+  --wt-warning: #fab219;
+  --wt-warning-soft: rgba(250, 178, 25, 0.13);
+  --wt-critical: #d03b3b;
+  --wt-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+/* No specificity, so that every class below wins */
+:where(.wt-page), :where(.wt-page *) { box-sizing: border-box; }
+:where(.wt-page) :where(button) { font: inherit; }
+
+/* ---------- Page ---------- */
+/* Fills a flex column. The page around it should not scroll. */
+.wt-page { flex: 1; min-height: 0; flex-direction: column; gap: 10px; color: var(--wt-ink); }
+/* Above the page, below the dialogs (z-index 50). */
+.wt-page.wt-maximized {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--wt-viewport-height, 100dvh);
+  z-index: 40;
+  background: var(--wt-page);
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  gap: 8px;
+}
+.wt-page.wt-popup {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  background: var(--wt-page);
+  padding: 6px;
+}
+.wt-page:fullscreen { background: var(--wt-page); padding: 10px 12px; gap: 8px; }
+.wt-page.wt-maximized .wt-empty .wt-muted,
+.wt-page:fullscreen .wt-empty .wt-muted { display: none; }
+
+/* ---------- Basics ---------- */
+.wt-muted { color: var(--wt-ink-3); font-size: 12px; }
+.wt-mono { font-family: var(--wt-mono); font-size: 12px; }
+.wt-card {
+  background: var(--wt-surface);
+  border: 1px solid var(--wt-border);
+  border-radius: 12px;
+  padding: 16px;
+}
+.wt-error { border-color: var(--wt-critical); margin-bottom: 10px; }
+.wt-empty { max-width: 620px; }
+.wt-empty .wt-muted { margin-top: 6px; }
+.wt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--wt-border);
+  background: var(--wt-surface-2);
+  color: var(--wt-ink);
+  cursor: pointer;
+}
+.wt-btn:hover { border-color: var(--wt-ink-3); }
+.wt-btn:disabled { opacity: 0.45; cursor: default; }
+.wt-btn.wt-primary { background: var(--wt-accent); border-color: var(--wt-accent); color: #fff; }
+.wt-btn.wt-danger { background: var(--wt-critical); border-color: var(--wt-critical); color: #fff; }
+.wt-btn.wt-icon { padding: 6px; }
+.wt-btn.wt-sm { padding: 3px 8px; font-size: 12px; border-radius: 6px; }
+.wt-input {
+  background: var(--wt-surface);
+  border: 1px solid var(--wt-border);
+  color: var(--wt-ink);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font: inherit;
+}
+.wt-input:focus { outline: 2px solid var(--wt-accent-soft); border-color: var(--wt-accent); }
+.wt-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 20px;
+}
+.wt-modal {
+  background: var(--wt-surface);
+  border: 1px solid var(--wt-border);
+  border-radius: 14px;
+  padding: 20px;
+  max-width: 860px;
+  width: 100%;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wt-modal h3 { margin: 0; }
+.wt-modal p { margin: 0; color: var(--wt-ink-2); }
+.wt-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* ---------- Bar and tabs ---------- */
+.wt-bar { display: flex; align-items: center; gap: 8px; }
+.wt-bar-slot { display: flex; flex-shrink: 0; }
+.wt-bar-slot:empty { display: none; }
+.wt-tabs { display: flex; gap: 6px; flex: 1; min-width: 120px; overflow-x: auto; }
+.wt-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 8px 8px 0 0;
+  border: 1px solid var(--wt-border);
+  border-bottom: 2px solid transparent;
+  background: var(--wt-surface-2);
+  color: var(--wt-ink-2);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* Runs on the host, this browser is not attached */
+.wt-tab.wt-sleeping { opacity: 0.62; border-style: dashed; }
+.wt-tab.wt-sleeping:hover { opacity: 1; }
+.wt-tab.wt-active { color: var(--wt-ink); border-bottom-color: var(--wt-accent); background: var(--wt-surface); }
+.wt-tab-x { opacity: 0.5; }
+.wt-tab-x:hover { opacity: 1; color: var(--wt-critical); }
+
+.wt-new { position: relative; flex-shrink: 0; }
+.wt-new-shade { position: fixed; inset: 0; z-index: 44; }
+.wt-new-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 45;
+  min-width: 210px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: var(--wt-surface);
+  border: 1px solid var(--wt-border);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.wt-new-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--wt-ink);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.wt-new-menu button:hover { background: var(--wt-surface-2); }
+.wt-new-menu hr { width: auto; border: 0; border-top: 1px solid var(--wt-border); margin: 4px 6px; }
+
+/* ---------- Terminal ---------- */
+.wt-pane { flex: 1; min-height: 0; flex-direction: column; position: relative; }
+.wt-host {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #101010;
+  border: 1px solid var(--wt-border);
+  border-radius: 10px;
+  padding: 10px 6px 10px 12px;
+  overflow: hidden;
+  /* Swipes belong to the terminal (createTerm.ts), Safari would reload the page */
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+.wt-inner, .wt-host .xterm { height: 100%; }
+.wt-status {
+  font-size: 12px;
+  color: var(--wt-warning);
+  background: var(--wt-warning-soft);
+  border-radius: 6px;
+  padding: 4px 10px;
+  margin-bottom: 8px;
+  align-self: flex-start;
+}
+.wt-status.wt-ended { color: var(--wt-ink-3); background: var(--wt-surface-2); }
+/* Floats, so that it does not resize the shell */
+.wt-hint {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 5;
+  pointer-events: none;
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--wt-surface-2);
+  border: 1px solid var(--wt-border);
+  color: var(--wt-ink-2);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.wt-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--wt-accent);
+  border-radius: 10px;
+  background: rgba(16, 16, 16, 0.75);
+  color: #fff;
+  font-size: 15px;
+}
+
+/* Key bar for touch devices */
+.wt-keys {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.wt-keys::-webkit-scrollbar { display: none; }
+.wt-key {
+  flex: 0 0 auto;
+  min-width: 44px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--wt-border);
+  background: var(--wt-surface-2);
+  color: var(--wt-ink-2);
+  font-family: var(--wt-mono);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wt-key:active { background: var(--wt-accent-soft); }
+.wt-key.wt-on { background: var(--wt-accent); border-color: var(--wt-accent); color: #fff; }
+
+/* Frame and copy button on code blocks. Fixed colours: the terminal is always dark. */
+.wt-code-frames { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.wt-code-frame {
+  position: absolute;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+.wt-code-frame.open-top { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.wt-code-frame.open-bottom { border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.wt-code-lang { position: absolute; left: 8px; top: 0; font-family: var(--wt-mono); color: #898781; }
+.wt-code-copy {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: #262625;
+  color: #c3c2b7;
+  font: 500 11px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.wt-code-copy:hover { background: #343432; color: #fff; border-color: rgba(255, 255, 255, 0.28); }
+.wt-code-copy.done { color: #4cc94c; border-color: rgba(76, 201, 76, 0.45); }
+/* Large enough for a finger without looking larger */
+@media (pointer: coarse) { .wt-code-copy::after { content: ""; position: absolute; inset: -9px; } }
+
+/* ---------- Dialogs ---------- */
+.wt-paste-box {
+  min-height: 110px;
+  resize: vertical;
+  font-family: var(--wt-mono);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+.wt-dl-modal { max-width: 640px; }
+.wt-dl-path { display: flex; align-items: center; gap: 8px; }
+.wt-dl-path .wt-input { flex: 1; min-width: 0; }
+.wt-dl-root { flex: none; color: var(--wt-ink-3); }
+.wt-dl-error { color: var(--wt-critical); font-size: 13px; }
+.wt-dl-list {
+  flex: 1;
+  min-height: 180px;
+  overflow-y: auto;
+  border: 1px solid var(--wt-border);
+  border-radius: 10px;
+  -webkit-overflow-scrolling: touch;
+}
+.wt-dl-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--wt-border);
+  background: none;
+  color: var(--wt-ink);
+  font-size: 13px;
+  text-align: left;
+}
+.wt-dl-row:last-child { border-bottom: 0; }
+button.wt-dl-row { cursor: pointer; }
+button.wt-dl-row:hover { background: var(--wt-surface-2); }
+.wt-dl-ico { flex: none; color: var(--wt-ink-3); }
+.wt-dl-ico.wt-dir { color: var(--wt-accent); }
+.wt-dl-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  text-decoration: none;
+}
+a.wt-dl-name:hover { text-decoration: underline; }
+.wt-dl-meta { flex: none; color: var(--wt-ink-3); font-size: 12px; }
+.wt-dl-empty { padding: 14px; font-size: 13px; }
+
+@media (max-width: 760px) {
+  .wt-bar { gap: 6px; flex-wrap: wrap; }
+  .wt-host { padding: 6px 2px 6px 6px; border-radius: 8px; }
+  .wt-tab { padding: 4px 6px 4px 8px; font-size: 12px; }
+}
+@media (max-width: 520px) { .wt-dl-meta { display: none; } }

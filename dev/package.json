@@ -1,0 +1,11 @@
+{
+  "name": "webterm-dev",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "vite build", "start": "node server.mjs" },
+  "dependencies": {
+    "react": "^18.3.1", "react-dom": "^18.3.1",
+    "webterm-client": "*", "webterm-server": "*"
+  },
+  "devDependencies": { "@vitejs/plugin-react": "^4.3.3", "vite": "^5.4.10" }
+}

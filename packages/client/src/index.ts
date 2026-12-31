@@ -1,0 +1,4 @@
+export { default as TerminalView, TerminalPopup } from "./TerminalView.js";
+export type { ExtraTab, Launcher, TerminalHandle, TerminalViewProps } from "./TerminalView.js";
+export type { WebtermOptions } from "./context.js";
+export type { Lang } from "./i18n.js";

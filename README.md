@@ -1,0 +1,82 @@
+# webterm (working title)
+
+A terminal for the browser that keeps running when the browser does not, made for
+Claude Code and for tablets and phones. Two packages for embedding it into an
+existing web app:
+
+- **`webterm-server`**: sessions, WebSocket, file exchange. Plain `node:http`,
+  also works as Express middleware.
+- **`webterm-client`**: the React view (tabs, terminal, touch keys, dialogs), in
+  English and German.
+
+Status: not published yet. There is no standalone app with a login so far, only
+the packages and a development page.
+
+## What it does
+
+- Every shell runs in **tmux on the host**. Closing the browser, losing WiFi or
+  restarting the web server only detaches it. Sessions from SSH can be picked up.
+- **Copy buttons on Claude Code's code blocks.** The text comes from the
+  transcript, because on the screen long lines are cut off.
+- **Touch:** key bar (Esc, Tab, sticky Ctrl, arrows …), swipe to scroll, tap to
+  open links, the view follows the on-screen keyboard.
+- Copy and paste even over plain `http://`, where browsers have no clipboard API.
+- **Upload and download** in one folder (`~/exchange`) and nowhere else.
+- Mac keyboards that type `@ [ ] { }` with Option, and iPhone Mirroring.
+
+## Server
+
+```js
+import { createTerminal, containerHost } from "webterm-server";
+
+const terminal = createTerminal({ authorize: (req) => isLoggedIn(req) });
+app.use(terminal.handler);                       // or: http.createServer(terminal.handler)
+server.on("upgrade", (req, socket, head) => {
+  if (!terminal.handleUpgrade(req, socket, head)) socket.destroy();
+});
+```
+
+`authorize` has no default: **whoever passes it gets a shell.** Requests from
+foreign origins are rejected as well. All options are documented in
+`packages/server/src/index.ts`.
+
+The host needs tmux ≥ 3.4 (older versions are untested), bash and python3. By default shells open on the
+machine the server runs on. From a container use
+`host: containerHost({ user: "me" })`; it needs `privileged: true`, `pid: host`
+and systemd on the host.
+
+Node aborts requests after five minutes. For large uploads raise
+`server.requestTimeout`.
+
+## Client
+
+```jsx
+import { TerminalView } from "webterm-client";
+import "webterm-client/style.css";
+
+<TerminalView visible={tab === "terminal"} lang="en" onUnauthorized={showLogin} />
+```
+
+Place it in a flex column. `launchers` adds entries to the "New" menu,
+`extraTabs` adds tabs that are no shells, `--wt-*` variables set the colours.
+
+## Development
+
+```sh
+docker build -f dev/Dockerfile -t webterm-dev .
+docker run --rm webterm-dev npm test -w webterm-server
+docker run --rm webterm-dev npm test -w webterm-client
+./pack.sh <folder>     # build, test and pack both packages
+```
+
+`dev/server.mjs` is a page for trying things out. It has no login and only
+listens on 127.0.0.1.
+
+## Depends on internals
+
+These may break with an update and are the first places to look at:
+
+- `packages/server/src/transcript.ts` reads Claude Code's own files,
+  `packages/client/src/codeBlocks.ts` knows how it draws code (checked with 2.1.358)
+- `oscLinkAt` in `packages/client/src/links.ts` and the iPhone Mirroring part of
+  `createTerm.ts` rely on xterm.js internals (6.0.0, pinned)

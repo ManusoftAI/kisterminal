@@ -1,0 +1,13 @@
+{
+  "name": "webterm-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Persistent tmux shells for the browser: PTY, WebSocket, file exchange and Claude Code code blocks",
+  "type": "module",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "files": ["dist", "config"],
+  "scripts": { "build": "tsc", "test": "node --test test/*.test.mjs" },
+  "engines": { "node": ">=22" },
+  "dependencies": { "node-pty": "^1.1.0", "ws": "^8.18.0" },
+  "devDependencies": { "@types/node": "^22.0.0", "@types/ws": "^8.18.0", "typescript": "^5.5.0" }
+}
