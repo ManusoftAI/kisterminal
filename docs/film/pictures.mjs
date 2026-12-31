@@ -1,4 +1,4 @@
-// The two pictures of the README, from the demo: desktop.png and phone.png
+// The two pictures of the README, from the demo: desktop.png and phone.png. And banner.png, for shared links
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { chromium } from "playwright";
@@ -6,8 +6,9 @@ import { chromium } from "playwright";
 const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", svg: "image/svg+xml", png: "image/png" };
 const server = createServer((req, res) => {
   const path = req.url.split("?")[0].replace(/\/$/, "/index.html");
+  const folder = /^\/(banner\.html|logo\.svg)$/.test(path) ? "/film" : "/demo";
   try {
-    res.writeHead(200, { "Content-Type": TYPES[path.split(".").pop()] }).end(readFileSync(`/demo${path}`));
+    res.writeHead(200, { "Content-Type": TYPES[path.split(".").pop()] }).end(readFileSync(folder + path));
   } catch {
     res.end();
   }
@@ -34,7 +35,14 @@ async function picture(name, options) {
   await sleep(1500);
   await page.screenshot({ path: `/out/${name}.png` });
 }
+async function banner() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 640 } });
+  await page.goto("http://localhost:8111/banner.html");
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "/out/banner.png" });
+}
 await Promise.all([
+  banner(),
   picture("desktop", { viewport: { width: 1000, height: 620 } }),
   picture("phone", { viewport: { width: 400, height: 620 }, hasTouch: true, isMobile: true }),
 ]);

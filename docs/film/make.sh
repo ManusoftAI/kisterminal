@@ -30,6 +30,7 @@ for p in desktop phone; do
   docker run --rm -u "$(id -u):$(id -g)" -v "${work}:/w" "${image}" ffmpeg -y -loglevel error -i "/w/out/$p.png" -c:v libwebp -q:v 85 "/w/$p.webp"
   cp "${work}/$p.webp" docs/media/
 done
+cp "${work}/out/banner.png" demo/public/   # GitHub wants it by hand: Settings → Social preview
 if [ "${1:-}" = pictures ]; then ls -la docs/media; exit; fi
 
 parts=4
