@@ -6,10 +6,15 @@ cd "$(dirname "$0")/.."
 repo=$(mktemp -d); trap 'rm -rf "$repo"' EXIT
 git clone -q --bare . "$repo/kisterminal.git"; chmod -R a+rX "$repo"
 one() {
-  docker run --rm --init -v "$repo:/src:ro" -v "$PWD/install.sh:/install.sh:ro" "$1" bash -c '
+  local image; image="kisterminal-try-$(echo "$1" | tr -c 'a-z0-9\n' -)"
+  # The packages are what the user installs, so they may come from the cache of Docker
+  docker build -q -t "$image" - >/dev/null <<EOF
+FROM $1
+RUN apt-get update -qq && apt-get install -qq -y git curl tmux python3 make g++ ca-certificates procps
+RUN useradd -m -s /bin/bash anna
+EOF
+  docker run --rm --init -v "$repo:/src:ro" -v "$PWD/install.sh:/install.sh:ro" "$image" bash -c '
     set -e
-    apt-get update -qq && apt-get install -qq -y git curl tmux python3 make g++ ca-certificates procps >/dev/null 2>&1
-    useradd -m -s /bin/bash anna
     cat > /home/anna/try.sh <<"EOF"
 set -e
 git config --global --add safe.directory "*"
