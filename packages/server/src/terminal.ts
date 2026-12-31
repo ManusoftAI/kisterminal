@@ -1,11 +1,25 @@
 import { randomUUID } from "node:crypto";
+import { chmodSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { spawn as spawnPty, type IPty } from "node-pty";
 import { WebSocket } from "ws";
 import type { Agent } from "./agents/index.js";
 import { TermError } from "./errors.js";
 import { hostEnv, run, shellQuote, type Host } from "./host.js";
 import { TranscriptFeed } from "./transcript.js";
+
+// The npm package of node-pty 1.1.0 forgets that this program has to be executable:
+// on a Mac no shell opens without it ("posix_spawnp failed")
+if (process.platform === "darwin") {
+  try {
+    const pty = dirname(createRequire(import.meta.url).resolve("node-pty/package.json"));
+    chmodSync(join(pty, "prebuilds", `darwin-${process.arch}`, "spawn-helper"), 0o755);
+  } catch {
+    /* compiled here, or the folder belongs to somebody else */
+  }
+}
 
 /** Kept per session so that a reconnect can rebuild the screen. */
 const SCROLLBACK_BYTES = 768 * 1024;
