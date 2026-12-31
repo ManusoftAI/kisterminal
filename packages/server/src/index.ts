@@ -99,7 +99,7 @@ export function createTerminal(options: TerminalOptions): TerminalServer {
     maxUploadBytes: options.maxUploadBytes ?? 10 * 1024 ** 3,
   });
   const sessions = new Sessions(host, {
-    tmuxSocket: options.tmuxSocket === undefined ? "webterm" : options.tmuxSocket,
+    tmuxSocket: options.tmuxSocket === undefined ? "kisterminal" : options.tmuxSocket,
     tmuxConf: options.tmuxConf ?? null,
     agents: options.agents ?? defaultAgents(),
     maxSessions: options.maxSessions ?? 8,
@@ -136,7 +136,7 @@ export function createTerminal(options: TerminalOptions): TerminalServer {
     try {
       return cleanLaunchers(await launchers());
     } catch (e) {
-      console.warn(`[webterm] launchers: ${(e as Error).message}, using the default`);
+      console.warn(`[kisterminal] launchers: ${(e as Error).message}, using the default`);
       return DEFAULT_LAUNCHERS;
     }
   };
@@ -179,7 +179,7 @@ export function createTerminal(options: TerminalOptions): TerminalServer {
         if (req.method !== "GET" && !originOk(req)) return json(res, { error: "Foreign origin", code: "origin" }, 403);
         if (!(await route(req, res, url))) notFound();
       })().catch((e: Error) => {
-        if (!(e instanceof TermError)) console.error("[webterm]", e);
+        if (!(e instanceof TermError)) console.error("[kisterminal]", e);
         if (res.headersSent) return void res.destroy();
         const [status, code] = e instanceof TermError ? [e.status, e.code] : [500, "failed"];
         json(res, { error: e.message, code }, status);
@@ -203,7 +203,7 @@ export function createTerminal(options: TerminalOptions): TerminalServer {
         if (!session) return reject("404 Not Found");
         wss.handleUpgrade(req, socket, head, (ws) => sessions.connect(ws, session));
       })().catch((e: Error) => {
-        console.warn(`[webterm] opening ${url.searchParams.get("id")} failed: ${e.message}`);
+        console.warn(`[kisterminal] opening ${url.searchParams.get("id")} failed: ${e.message}`);
         reject("503 Service Unavailable");
       });
       return true;

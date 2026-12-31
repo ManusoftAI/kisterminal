@@ -4,7 +4,7 @@ import type { FitAddon } from "@xterm/addon-fit";
 import { rulesFor } from "./agents/index.js";
 import CodeFrames, { type AgentCode } from "./CodeFrames.js";
 import { parseBlocks } from "./codeBlocks.js";
-import { useWebterm } from "./context.js";
+import { useKisterminal } from "./context.js";
 import { createTerm, fontSizeFor } from "./createTerm.js";
 import { copyText, IS_MAC, isTouch, readClipboard } from "./device.js";
 import DownloadDialog from "./DownloadDialog.js";
@@ -24,8 +24,8 @@ export interface TermSession {
 type Status = "connecting" | "open" | "closed" | "ended" | "detached";
 
 /** Buttons in the bar → file picker or download dialog of the active session. */
-export const UPLOAD_EVENT = "webterm-upload";
-export const DOWNLOAD_EVENT = "webterm-download";
+export const UPLOAD_EVENT = "kisterminal-upload";
+export const DOWNLOAD_EVENT = "kisterminal-download";
 
 const dimmed = (text: string) => `\r\n\x1b[38;5;244m── ${text} ──\x1b[0m\r\n`;
 
@@ -39,11 +39,11 @@ export default function TermPane({ session, visible, onEnded }: {
   visible: boolean;
   onEnded: (id: string) => void;
 }) {
-  const wt = useWebterm();
-  const { t, exchangeDir } = wt;
+  const kt = useKisterminal();
+  const { t, exchangeDir } = kt;
   // The terminal is built once, a change of language must not tear it down
-  const wtRef = useRef(wt);
-  wtRef.current = wt;
+  const ktRef = useRef(kt);
+  ktRef.current = kt;
   const hostRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
@@ -103,7 +103,7 @@ export default function TermPane({ session, visible, onEnded }: {
   const copySelection = useCallback((): boolean => {
     const term = termRef.current;
     if (!term) return false;
-    const { t } = wtRef.current;
+    const { t } = ktRef.current;
     if (!term.hasSelection()) {
       flash(t.nothingSelected(IS_MAC));
       return true;
@@ -123,7 +123,7 @@ export default function TermPane({ session, visible, onEnded }: {
       const had = !!hostRef.current?.contains(document.activeElement);
       const ok = copyText(code);
       if (had) termRef.current?.focus();
-      if (!ok) flash(wtRef.current.t.copyFailed);
+      if (!ok) flash(ktRef.current.t.copyFailed);
       return ok;
     },
     [flash]
@@ -169,7 +169,7 @@ export default function TermPane({ session, visible, onEnded }: {
     for (const [i, f] of files.entries()) {
       const label = files.length > 1 ? `${i + 1}/${files.length} ` : "";
       try {
-        paths.push(await wt.upload(f, (pct) => flash(t.uploading(label, pct))));
+        paths.push(await kt.upload(f, (pct) => flash(t.uploading(label, pct))));
       } catch (e) {
         flash(`${f.name}: ${(e as Error).message}`);
         break;
@@ -239,7 +239,7 @@ export default function TermPane({ session, visible, onEnded }: {
       setStatus("connecting");
       const term0 = termRef.current;
       const size = term0 ? `&cols=${term0.cols}&rows=${term0.rows}` : "";
-      const url = new URL(wtRef.current.url(`/ws?id=${encodeURIComponent(session.id)}${size}`), location.href);
+      const url = new URL(ktRef.current.url(`/ws?id=${encodeURIComponent(session.id)}${size}`), location.href);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
       const ws = new WebSocket(url.href);
       wsRef.current = ws;
@@ -281,9 +281,9 @@ export default function TermPane({ session, visible, onEnded }: {
           if (msg.reset || !rules) setAgentCode(rules && { rules, blocks: fresh });
           else if (fresh.length) setAgentCode((old) => ({ rules, blocks: [...(old?.blocks ?? []), ...fresh].slice(-1000) }));
         } else if (msg.t === "detached") {
-          over("detached", wtRef.current.t.detachedLine);
+          over("detached", ktRef.current.t.detachedLine);
         } else if (msg.t === "exit") {
-          over("ended", wtRef.current.t.endedLine(msg.code));
+          over("ended", ktRef.current.t.endedLine(msg.code));
         }
       };
       ws.onclose = () => {
@@ -354,12 +354,12 @@ export default function TermPane({ session, visible, onEnded }: {
   }, [visible, send]);
 
   const key = (label: string, onClick: () => void, on = false) => (
-    <button className={"wt-key" + (on ? " wt-on" : "")} onClick={onClick}>{label}</button>
+    <button className={"kt-key" + (on ? " kt-on" : "")} onClick={onClick}>{label}</button>
   );
 
   return (
     <div
-      className="wt-pane"
+      className="kt-pane"
       style={{ display: visible ? "flex" : "none" }}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes("Files")) return;
@@ -387,22 +387,22 @@ export default function TermPane({ session, visible, onEnded }: {
           void uploadFiles(files);
         }}
       />
-      {dropping && <div className="wt-drop">{t.drop(exchangeDir)}</div>}
+      {dropping && <div className="kt-drop">{t.drop(exchangeDir)}</div>}
       {status !== "open" && (
-        <div className={"wt-status" + (status === "ended" ? " wt-ended" : "")}>
+        <div className={"kt-status" + (status === "ended" ? " kt-ended" : "")}>
           {{ connecting: t.connecting, closed: t.retrying, ended: t.ended, detached: t.detached }[status]}
         </div>
       )}
-      {hint && <div className="wt-hint">{hint}</div>}
+      {hint && <div className="kt-hint">{hint}</div>}
       {/* The inner box has no padding: the fit addon would count it as space for
           text. Its children belong to xterm.js, so everything else stays outside. */}
-      <div className="wt-host" ref={boxRef}>
-        <div className="wt-inner" ref={hostRef} />
+      <div className="kt-host" ref={boxRef}>
+        <div className="kt-inner" ref={hostRef} />
         <CodeFrames termRef={termRef} boxRef={boxRef} code={agentCode} visible={visible} onCopy={copyBlock} />
       </div>
       {isTouch() && (
         /* Without preventDefault the terminal loses focus and the keyboard closes with every tap */
-        <div className="wt-keys" onMouseDown={(e) => e.preventDefault()}>
+        <div className="kt-keys" onMouseDown={(e) => e.preventDefault()}>
           {key("⏎", () => tap("\r"))}
           {key("esc", () => tap("\x1b"))}
           {key("tab", () => tap("\t"))}
@@ -434,13 +434,13 @@ export default function TermPane({ session, visible, onEnded }: {
       {/* Without the clipboard API the browser still fills any real input field on
           an ordinary Cmd+V. The text is passed on right when it is pasted. */}
       {pasteOpen && (
-        <div className="wt-overlay" onClick={closePaste}>
-          <div className="wt-modal" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+        <div className="kt-overlay" onClick={closePaste}>
+          <div className="kt-modal" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
             <h3>{t.pasteTitle}</h3>
             <p>{t.pasteText(t.pasteKeys(IS_MAC))}</p>
             <textarea
               ref={pasteBoxRef}
-              className="wt-input wt-paste-box"
+              className="kt-input kt-paste-box"
               autoFocus
               spellCheck={false}
               placeholder={`${t.pasteKeys(IS_MAC)} …`}
@@ -459,9 +459,9 @@ export default function TermPane({ session, visible, onEnded }: {
                 }
               }}
             />
-            <div className="wt-actions">
-              <button className="wt-btn" onClick={closePaste}>{t.cancel}</button>
-              <button className="wt-btn wt-primary" onClick={confirmPaste}>{t.paste}</button>
+            <div className="kt-actions">
+              <button className="kt-btn" onClick={closePaste}>{t.cancel}</button>
+              <button className="kt-btn kt-primary" onClick={confirmPaste}>{t.paste}</button>
             </div>
           </div>
         </div>

@@ -1,7 +1,7 @@
 /**
  * Finds the code blocks of an answer on the terminal screen.
  *
- * The server delivers the original answers (webterm-server, src/agents), the
+ * The server delivers the original answers (kisterminal-server, src/agents), the
  * screen only tells where they are. Lines are compared without whitespace, so
  * indentation and tabs do not matter. Lines may be wrapped or cut with "…".
  * What differs from program to program is in src/agents. No DOM and no xterm.js

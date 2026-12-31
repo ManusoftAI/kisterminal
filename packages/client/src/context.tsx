@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LANGS, type Lang, type Strings } from "./i18n.js";
 
-export interface WebtermOptions {
+export interface KisterminalOptions {
   /** Same as `basePath` on the server. */
   baseUrl?: string;
   lang?: Lang;
@@ -9,7 +9,7 @@ export interface WebtermOptions {
   onUnauthorized?: () => void;
 }
 
-interface Webterm {
+interface Kisterminal {
   t: Strings;
   /** Folder for uploads and downloads as shown to the user, e.g. "~/exchange". */
   exchangeDir: string;
@@ -24,11 +24,11 @@ interface Webterm {
   time: (ms: number) => string;
 }
 
-const Context = createContext<Webterm | null>(null);
+const Context = createContext<Kisterminal | null>(null);
 
-export function useWebterm(): Webterm {
+export function useKisterminal(): Kisterminal {
   const ctx = useContext(Context);
-  if (!ctx) throw new Error("webterm components need a WebtermProvider");
+  if (!ctx) throw new Error("kisterminal components need a KisterminalProvider");
   return ctx;
 }
 
@@ -38,7 +38,7 @@ export function fmtBytes(b: number): string {
   return (b / 1e3).toFixed(0) + " kB";
 }
 
-export function WebtermProvider({ baseUrl = "/api/term", lang = "en", onUnauthorized, children }: WebtermOptions & {
+export function KisterminalProvider({ baseUrl = "/api/term", lang = "en", onUnauthorized, children }: KisterminalOptions & {
   children: ReactNode;
 }) {
   const unauthorized = useRef(onUnauthorized);

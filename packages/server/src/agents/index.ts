@@ -6,7 +6,7 @@
  * anyway, and the screen only tells where a block is. That takes two halves:
  *
  *   - here: which transcript belongs to a tmux session, and how to read it
- *   - webterm-client, src/agents: how the program draws code on the screen
+ *   - kisterminal-client, src/agents: how the program draws code on the screen
  *
  * To add a program, write both halves (claude.ts is the example), use the same
  * `name` in both and list them in the two index.ts. The transcript has to be a

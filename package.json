@@ -1,10 +1,13 @@
 {
-  "name": "webterm",
+  "name": "kisterminal-repo",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*", "dev"],
+  "license": "MIT",
+  "workspaces": ["packages/*", "app", "demo"],
+  "engines": { "node": ">=22" },
   "scripts": {
-    "build": "npm run build -w webterm-server -w webterm-client",
-    "test": "npm run build && npm test -w webterm-server -w webterm-client"
+    "build": "npm run build -w kisterminal-server -w kisterminal-client -w kisterminal",
+    "test": "npm test -w kisterminal-server -w kisterminal-client -w kisterminal",
+    "demo": "npm run build -w kisterminal-client -w kisterminal-demo"
   }
 }

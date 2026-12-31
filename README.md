@@ -1,12 +1,12 @@
-# webterm (working title)
+# kisterminal (working title)
 
 A terminal for the browser that keeps running when the browser does not, made for
 Claude Code and for tablets and phones. Two packages for embedding it into an
 existing web app:
 
-- **`webterm-server`**: sessions, WebSocket, file exchange. Plain `node:http`,
+- **`kisterminal-server`**: sessions, WebSocket, file exchange. Plain `node:http`,
   also works as Express middleware.
-- **`webterm-client`**: the React view (tabs, terminal, touch keys, dialogs), in
+- **`kisterminal-client`**: the React view (tabs, terminal, touch keys, dialogs), in
   English and German.
 
 Status: not published yet. There is no standalone app with a login so far, only
@@ -27,7 +27,7 @@ the packages and a development page.
 ## Server
 
 ```js
-import { createTerminal, containerHost } from "webterm-server";
+import { createTerminal, containerHost } from "kisterminal-server";
 
 const terminal = createTerminal({ authorize: (req) => isLoggedIn(req) });
 app.use(terminal.handler);                       // or: http.createServer(terminal.handler)
@@ -79,21 +79,21 @@ Node aborts requests after five minutes. For large uploads raise
 ## Client
 
 ```jsx
-import { TerminalView } from "webterm-client";
-import "webterm-client/style.css";
+import { TerminalView } from "kisterminal-client";
+import "kisterminal-client/style.css";
 
 <TerminalView visible={tab === "terminal"} lang="en" onUnauthorized={showLogin} />
 ```
 
 Place it in a flex column. `menuItems` adds entries to the "New" menu
-that do something in the page, `extraTabs` adds tabs that are no shells, `--wt-*` variables set the colours.
+that do something in the page, `extraTabs` adds tabs that are no shells, `--kt-*` variables set the colours.
 
 ## Development
 
 ```sh
-docker build -f dev/Dockerfile -t webterm-dev .
-docker run --rm webterm-dev npm test -w webterm-server
-docker run --rm webterm-dev npm test -w webterm-client
+docker build -f dev/Dockerfile -t kisterminal-dev .
+docker run --rm kisterminal-dev npm test -w kisterminal-server
+docker run --rm kisterminal-dev npm test -w kisterminal-client
 ./pack.sh <folder>     # build, test and pack both packages
 ```
 

@@ -23,7 +23,7 @@ const FIELDS = ["label", "command", "cwd", "icon", "tooltip"] as const;
  */
 export function cleanLaunchers(list: unknown): Launcher[] {
   if (!Array.isArray(list)) {
-    console.warn("[webterm] launchers: not a list, using the default");
+    console.warn("[kisterminal] launchers: not a list, using the default");
     return DEFAULT_LAUNCHERS;
   }
   return list.flatMap((raw, i) => {
@@ -32,13 +32,13 @@ export function cleanLaunchers(list: unknown): Launcher[] {
       const v = raw?.[f];
       if (v === undefined || v === null || v === "") continue;
       if (typeof v !== "string") {
-        console.warn(`[webterm] launchers[${i}]: "${f}" is not text, entry skipped`);
+        console.warn(`[kisterminal] launchers[${i}]: "${f}" is not text, entry skipped`);
         return [];
       }
       entry[f] = v;
     }
     if (entry.label) return [entry as Launcher];
-    console.warn(`[webterm] launchers[${i}]: no "label", entry skipped`);
+    console.warn(`[kisterminal] launchers[${i}]: no "label", entry skipped`);
     return [];
   });
 }

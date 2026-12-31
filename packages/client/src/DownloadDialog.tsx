@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowUp, Download, Eye, Folder, FileText } from "lucide-react";
-import { fmtBytes, useWebterm } from "./context.js";
+import { fmtBytes, useKisterminal } from "./context.js";
 
 interface FileEntry {
   name: string;
@@ -14,7 +14,7 @@ type Listing =
   | { kind: "file"; path: string };
 
 /** Folder opened last, for convenience only. */
-const DIR_KEY = "webterm.exchangeFolder";
+const DIR_KEY = "kisterminal.exchangeFolder";
 const loadDir = () => {
   try {
     return localStorage.getItem(DIR_KEY) || "";
@@ -52,7 +52,7 @@ export function toRel(raw: string, exchangeDir: string): string {
  * into the memory of the page.
  */
 export default function DownloadDialog({ onClose }: { onClose: () => void }) {
-  const { t, exchangeDir, get, url, time } = useWebterm();
+  const { t, exchangeDir, get, url, time } = useKisterminal();
   const fileUrl = (path: string, inline = false) =>
     url(`/download?path=${encodeURIComponent(path)}${inline ? "&inline=1" : ""}`);
   const [input, setInput] = useState(loadDir);
@@ -86,11 +86,11 @@ export default function DownloadDialog({ onClose }: { onClose: () => void }) {
   }, [open]);
 
   return (
-    <div className="wt-overlay" onClick={onClose}>
-      <div className="wt-modal wt-dl-modal" onClick={(e) => e.stopPropagation()}>
+    <div className="kt-overlay" onClick={onClose}>
+      <div className="kt-modal kt-dl-modal" onClick={(e) => e.stopPropagation()}>
         <h3>{t.downloadTitle}</h3>
         <form
-          className="wt-dl-path"
+          className="kt-dl-path"
           onSubmit={(e) => {
             e.preventDefault();
             open(input);
@@ -98,16 +98,16 @@ export default function DownloadDialog({ onClose }: { onClose: () => void }) {
         >
           <button
             type="button"
-            className="wt-btn wt-icon"
+            className="kt-btn kt-icon"
             title={t.up}
             disabled={!listing || listing.path === ""}
             onClick={() => listing && open(parent(listing.path))}
           >
             <ArrowUp size={14} />
           </button>
-          <span className="wt-dl-root wt-mono">{exchangeDir}/</span>
+          <span className="kt-dl-root kt-mono">{exchangeDir}/</span>
           <input
-            className="wt-input wt-mono"
+            className="kt-input kt-mono"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && onClose()}
@@ -116,29 +116,29 @@ export default function DownloadDialog({ onClose }: { onClose: () => void }) {
             autoCorrect="off"
             placeholder={t.pathPlaceholder}
           />
-          <button type="submit" className="wt-btn" disabled={busy}>{t.open}</button>
+          <button type="submit" className="kt-btn" disabled={busy}>{t.open}</button>
         </form>
-        {error && <div className="wt-dl-error">{error}</div>}
+        {error && <div className="kt-dl-error">{error}</div>}
 
-        <div className="wt-dl-list">
-          {listing && !listing.entries.length && <div className="wt-muted wt-dl-empty">{t.emptyFolder}</div>}
+        <div className="kt-dl-list">
+          {listing && !listing.entries.length && <div className="kt-muted kt-dl-empty">{t.emptyFolder}</div>}
           {listing?.entries.map((f) =>
             f.dir ? (
-              <button key={f.name} className="wt-dl-row" onClick={() => open(join(listing.path, f.name))}>
-                <Folder size={15} className="wt-dl-ico wt-dir" />
-                <span className="wt-dl-name">{f.name}</span>
+              <button key={f.name} className="kt-dl-row" onClick={() => open(join(listing.path, f.name))}>
+                <Folder size={15} className="kt-dl-ico kt-dir" />
+                <span className="kt-dl-name">{f.name}</span>
               </button>
             ) : (
-              <div key={f.name} className="wt-dl-row">
-                <FileText size={15} className="wt-dl-ico" />
-                <a className="wt-dl-name" href={fileUrl(join(listing.path, f.name))} download={f.name}>
+              <div key={f.name} className="kt-dl-row">
+                <FileText size={15} className="kt-dl-ico" />
+                <a className="kt-dl-name" href={fileUrl(join(listing.path, f.name))} download={f.name}>
                   {f.name}
                 </a>
-                <span className="wt-dl-meta">
+                <span className="kt-dl-meta">
                   {fmtBytes(f.size)} · {time(f.mtime)}
                 </span>
                 <a
-                  className="wt-btn wt-sm wt-icon"
+                  className="kt-btn kt-sm kt-icon"
                   href={fileUrl(join(listing.path, f.name), true)}
                   target="_blank"
                   rel="noreferrer"
@@ -147,7 +147,7 @@ export default function DownloadDialog({ onClose }: { onClose: () => void }) {
                   <Eye size={13} />
                 </a>
                 <a
-                  className="wt-btn wt-sm wt-icon"
+                  className="kt-btn kt-sm kt-icon"
                   href={fileUrl(join(listing.path, f.name))}
                   download={f.name}
                   title={t.downloadFile}
@@ -157,14 +157,14 @@ export default function DownloadDialog({ onClose }: { onClose: () => void }) {
               </div>
             )
           )}
-          {listing?.truncated && <div className="wt-muted wt-dl-empty">{t.truncated}</div>}
+          {listing?.truncated && <div className="kt-muted kt-dl-empty">{t.truncated}</div>}
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-          <span className="wt-muted" style={{ fontSize: 12 }}>
+          <span className="kt-muted" style={{ fontSize: 12 }}>
             {t.downloadHint}
           </span>
-          <button className="wt-btn" onClick={onClose}>{t.close}</button>
+          <button className="kt-btn" onClick={onClose}>{t.close}</button>
         </div>
       </div>
     </div>

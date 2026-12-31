@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Check, Copy } from "lucide-react";
 import type { Terminal } from "@xterm/xterm";
-import { useWebterm } from "./context.js";
+import { useKisterminal } from "./context.js";
 import type { ScreenRules } from "./agents/index.js";
 import { findBlocks, type CodeBlock, type ScreenRow } from "./codeBlocks.js";
 
@@ -132,7 +132,7 @@ export default function CodeFrames({ termRef, boxRef, code, visible, onCopy }: {
   /** true = it worked */
   onCopy: (code: string) => boolean;
 }) {
-  const { t } = useWebterm();
+  const { t } = useKisterminal();
   const [frames, setFrames] = useState<Frame[]>([]);
   const [small, setSmall] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
@@ -191,17 +191,17 @@ export default function CodeFrames({ termRef, boxRef, code, visible, onCopy }: {
   );
 
   return (
-    <div className="wt-code-frames">
+    <div className="kt-code-frames">
       {frames.map((f) => (
         <div
           key={f.key}
-          className={"wt-code-frame" + (f.openTop ? " open-top" : "") + (f.openBottom ? " open-bottom" : "")}
+          className={"kt-code-frame" + (f.openTop ? " open-top" : "") + (f.openBottom ? " open-bottom" : "")}
           style={{ left: f.left, top: f.top, width: f.width, height: f.height }}
         >
-          {f.lang && <span className="wt-code-lang" style={{ fontSize: Math.min(10, f.strip - 1), lineHeight: `${f.strip}px` }}>{f.lang}</span>}
+          {f.lang && <span className="kt-code-lang" style={{ fontSize: Math.min(10, f.strip - 1), lineHeight: `${f.strip}px` }}>{f.lang}</span>}
           <button
             type="button"
-            className={"wt-code-copy" + (copied === f.key ? " done" : "")}
+            className={"kt-code-copy" + (copied === f.key ? " done" : "")}
             style={{ top: f.btnTop, height: f.btnHeight }}
             title={t.copyBlock}
             aria-label={t.copyBlock}

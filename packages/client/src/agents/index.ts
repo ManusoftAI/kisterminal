@@ -1,6 +1,6 @@
 /**
  * How the programs draw code on the screen, the client half of the copy buttons.
- * The other half and how to add a program: webterm-server, src/agents/index.ts.
+ * The other half and how to add a program: kisterminal-server, src/agents/index.ts.
  */
 import type { ScreenRow } from "../codeBlocks.js";
 import { claude } from "./claude.js";

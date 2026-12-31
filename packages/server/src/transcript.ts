@@ -96,7 +96,7 @@ export class TranscriptFeed {
       if (!this.path) return;
       await this.readNew(agent, this.path);
     } catch (e) {
-      console.warn(`[webterm] transcript of ${this.session.name}: ${(e as Error).message}`);
+      console.warn(`[kisterminal] transcript of ${this.session.name}: ${(e as Error).message}`);
       this.path = null;
     } finally {
       this.busy = false;

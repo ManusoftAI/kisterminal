@@ -22,9 +22,9 @@ const en = {
   noShell: "No active shell",
   noShellHint: (user: string, host: string): ReactNode => (
     <>
-      “Shell” opens a login shell as <span className="wt-mono">{user}</span> on {host}. Every session runs in tmux on
+      “Shell” opens a login shell as <span className="kt-mono">{user}</span> on {host}. Every session runs in tmux on
       the host: switching tabs, closing the browser and even a restart of the web server do not end it, you simply pick
-      it up again. To really end it, type <span className="wt-mono">exit</span> or use ✕ → End on the tab.
+      it up again. To really end it, type <span className="kt-mono">exit</span> or use ✕ → End on the tab.
     </>
   ),
   background: (n: number): string => (n === 1 ? "1 session runs in the background" : `${n} sessions run in the background`),
@@ -63,7 +63,7 @@ const en = {
   pasteTitle: "Paste into the shell",
   pasteText: (keys: string): ReactNode => (
     <>
-      Over <span className="wt-mono">http://</span> the browser does not hand the clipboard to the page. Press {keys} in
+      Over <span className="kt-mono">http://</span> the browser does not hand the clipboard to the page. Press {keys} in
       here and the text goes straight to the shell.
     </>
   ),
@@ -120,9 +120,9 @@ const de: Strings = {
   noShell: "Keine Shell aktiv",
   noShellHint: (user, host) => (
     <>
-      „Shell“ öffnet eine Login-Shell als <span className="wt-mono">{user}</span> auf {host}. Jede Sitzung läuft in tmux
+      „Shell“ öffnet eine Login-Shell als <span className="kt-mono">{user}</span> auf {host}. Jede Sitzung läuft in tmux
       auf dem Host: Tab wechseln, Browser schließen und selbst ein Neustart des Webservers beenden sie nicht — beim
-      nächsten Öffnen steigst du wieder ein. Zum wirklichen Beenden <span className="wt-mono">exit</span> eingeben oder
+      nächsten Öffnen steigst du wieder ein. Zum wirklichen Beenden <span className="kt-mono">exit</span> eingeben oder
       am Tab auf ✕ → Beenden.
     </>
   ),
@@ -161,7 +161,7 @@ const de: Strings = {
   pasteTitle: "In die Shell einfügen",
   pasteText: (keys) => (
     <>
-      Über <span className="wt-mono">http://</span> gibt der Browser die Zwischenablage nicht an die Seite heraus. Hier
+      Über <span className="kt-mono">http://</span> gibt der Browser die Zwischenablage nicht an die Seite heraus. Hier
       hinein {keys} drücken — der Text geht sofort an die Shell.
     </>
   ),

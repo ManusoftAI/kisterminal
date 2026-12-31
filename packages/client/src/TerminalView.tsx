@@ -5,7 +5,7 @@ import {
   Plus, X, TerminalSquare, RefreshCw, Moon, Unplug,
   Maximize2, Minimize2, Expand, Shrink, ExternalLink, Paperclip, Download,
 } from "lucide-react";
-import { useWebterm, WebtermProvider, type WebtermOptions } from "./context.js";
+import { useKisterminal, KisterminalProvider, type KisterminalOptions } from "./context.js";
 import { isTouch } from "./device.js";
 import { LauncherIcon, type Launcher } from "./launchers.js";
 import TermPane, { DOWNLOAD_EVENT, UPLOAD_EVENT, type TermSession } from "./TermPane.js";
@@ -50,10 +50,12 @@ export interface TerminalHandle {
   showError: (message: string | null) => void;
 }
 
-export interface TerminalViewProps extends WebtermOptions {
+export interface TerminalViewProps extends KisterminalOptions {
   /** Keep the view mounted and hide it with this: scrollback and focus survive. */
   visible?: boolean;
   menuItems?: MenuItem[];
+  /** false = no "Maximize" button, for pages where the view fills the window anyway. */
+  maximize?: boolean;
   extraTabs?: ExtraTab[];
   /**
    * Address of a page that shows <TerminalPopup id> for this session. Without it
@@ -68,19 +70,19 @@ const TerminalView = forwardRef<TerminalHandle, TerminalViewProps>(function Term
   { baseUrl, lang, onUnauthorized, ...props }, ref
 ) {
   return (
-    <WebtermProvider baseUrl={baseUrl} lang={lang} onUnauthorized={onUnauthorized}>
+    <KisterminalProvider baseUrl={baseUrl} lang={lang} onUnauthorized={onUnauthorized}>
       <View {...props} handle={ref} />
-    </WebtermProvider>
+    </KisterminalProvider>
   );
 });
 export default TerminalView;
 
 const isExtra = (id: string | null) => !!id && id.includes(":");
 
-function View({ visible = true, menuItems = [], extraTabs = [], popupUrl, children, handle }: TerminalViewProps & {
+function View({ visible = true, menuItems = [], maximize = true, extraTabs = [], popupUrl, children, handle }: TerminalViewProps & {
   handle: ForwardedRef<TerminalHandle>;
 }) {
-  const { t, get, post, time, user, host, exchangeDir } = useWebterm();
+  const { t, get, post, time, user, host, exchangeDir } = useKisterminal();
   const [sessions, setSessions] = useState<TermSession[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +134,7 @@ function View({ visible = true, menuItems = [], extraTabs = [], popupUrl, childr
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const apply = () => document.documentElement.style.setProperty("--wt-viewport-height", `${vv.height}px`);
+    const apply = () => document.documentElement.style.setProperty("--kt-viewport-height", `${vv.height}px`);
     apply();
     vv.addEventListener("resize", apply);
     vv.addEventListener("scroll", apply);
@@ -252,7 +254,7 @@ function View({ visible = true, menuItems = [], extraTabs = [], popupUrl, childr
   const closeX = (onClose: () => void) => (
     <X
       size={13}
-      className="wt-tab-x"
+      className="kt-tab-x"
       onClick={(e) => {
         e.stopPropagation();
         onClose();
@@ -263,18 +265,18 @@ function View({ visible = true, menuItems = [], extraTabs = [], popupUrl, childr
   return (
     <div
       ref={pageRef}
-      className={"wt-page" + (maximized && !fullscreen ? " wt-maximized" : "")}
+      className={"kt-page" + (maximized && !fullscreen ? " kt-maximized" : "")}
       style={{ display: visible ? "flex" : "none" }}
     >
-      <div className="wt-bar">
-        <TerminalSquare size={17} color="var(--wt-accent)" />
-        <div className="wt-tabs">
+      <div className="kt-bar">
+        <TerminalSquare size={17} color="var(--kt-accent)" />
+        <div className="kt-tabs">
           {sessions.map((s) => {
             const isOpen = opened.includes(s.id);
             return (
               <button
                 key={s.id}
-                className={"wt-tab" + (s.id === activeId && isOpen ? " wt-active" : "") + (isOpen ? "" : " wt-sleeping")}
+                className={"kt-tab" + (s.id === activeId && isOpen ? " kt-active" : "") + (isOpen ? "" : " kt-sleeping")}
                 onClick={() => openSession(s.id)}
                 title={t.since(s.cwd, time(s.createdAt)) + (isOpen ? "" : ` · ${t.sleeping}`)}
               >
@@ -287,7 +289,7 @@ function View({ visible = true, menuItems = [], extraTabs = [], popupUrl, childr
           {extraTabs.map((x) => (
             <button
               key={x.id}
-              className={"wt-tab" + (x.id === activeId ? " wt-active" : "")}
+              className={"kt-tab" + (x.id === activeId ? " kt-active" : "")}
               onClick={() => setActiveId(x.id)}
               title={x.tooltip}
             >
@@ -297,25 +299,25 @@ function View({ visible = true, menuItems = [], extraTabs = [], popupUrl, childr
             </button>
           ))}
         </div>
-        <div className="wt-bar-slot" ref={setToolSlot} />
+        <div className="kt-bar-slot" ref={setToolSlot} />
         {active && (
           <>
-            <button className="wt-btn wt-sm wt-icon" onClick={() => notify(UPLOAD_EVENT, active.id)} title={t.upload(exchangeDir)}>
+            <button className="kt-btn kt-sm kt-icon" onClick={() => notify(UPLOAD_EVENT, active.id)} title={t.upload(exchangeDir)}>
               <Paperclip size={13} />
             </button>
-            <button className="wt-btn wt-sm wt-icon" onClick={() => notify(DOWNLOAD_EVENT, active.id)} title={t.download(exchangeDir)}>
+            <button className="kt-btn kt-sm kt-icon" onClick={() => notify(DOWNLOAD_EVENT, active.id)} title={t.download(exchangeDir)}>
               <Download size={13} />
             </button>
             {!touch && popupUrl && (
-              <button className="wt-btn wt-sm wt-icon" onClick={() => popOut(active)} title={t.popOut}>
+              <button className="kt-btn kt-sm kt-icon" onClick={() => popOut(active)} title={t.popOut}>
                 <ExternalLink size={13} />
               </button>
             )}
           </>
         )}
-        <div className="wt-new">
+        <div className="kt-new">
           <button
-            className={"wt-btn wt-sm" + (newMenu ? " wt-primary" : "")}
+            className={"kt-btn kt-sm" + (newMenu ? " kt-primary" : "")}
             onClick={() => setNewMenu((v) => !v)}
             title={[...launchers, ...menuItems].map((l) => l.label).join(", ")}
           >
@@ -323,8 +325,8 @@ function View({ visible = true, menuItems = [], extraTabs = [], popupUrl, childr
           </button>
           {newMenu && (
             <>
-              <div className="wt-new-shade" onClick={() => setNewMenu(false)} />
-              <div className="wt-new-menu" onClick={() => setNewMenu(false)}>
+              <div className="kt-new-shade" onClick={() => setNewMenu(false)} />
+              <div className="kt-new-menu" onClick={() => setNewMenu(false)}>
                 {launchers.map((l, i) => (
                   <button key={i} onClick={() => newSession(l.label, l.command, l.cwd)} title={l.tooltip ?? l.command}>
                     <LauncherIcon name={l.icon} /> {l.label}
@@ -343,18 +345,20 @@ function View({ visible = true, menuItems = [], extraTabs = [], popupUrl, childr
             </>
           )}
         </div>
-        <button
-          className={"wt-btn wt-sm wt-icon" + (maximized ? " wt-primary" : "")}
-          onClick={() => setMaximized((v) => !v)}
-          title={maximized ? t.restore : t.maximize}
-        >
-          {maximized ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-        </button>
+        {maximize && (
+          <button
+            className={"kt-btn kt-sm kt-icon" + (maximized ? " kt-primary" : "")}
+            onClick={() => setMaximized((v) => !v)}
+            title={maximized ? t.restore : t.maximize}
+          >
+            {maximized ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+          </button>
+        )}
         {/* Safari on the iPhone has no full screen for elements, and on the iPad it
             leaves it as soon as the keyboard opens. "Maximize" is enough there. */}
         {document.fullscreenEnabled && !touch && (
           <button
-            className={"wt-btn wt-sm wt-icon" + (fullscreen ? " wt-primary" : "")}
+            className={"kt-btn kt-sm kt-icon" + (fullscreen ? " kt-primary" : "")}
             onClick={toggleFullscreen}
             title={fullscreen ? t.leaveFullscreen : t.fullscreen}
           >
@@ -363,12 +367,12 @@ function View({ visible = true, menuItems = [], extraTabs = [], popupUrl, childr
         )}
       </div>
 
-      {error && <div className="wt-card wt-error">{error}</div>}
+      {error && <div className="kt-card kt-error">{error}</div>}
 
       {loaded && !sessions.length && !extraTabs.length && (
-        <div className="wt-card wt-empty">
+        <div className="kt-card kt-empty">
           <div>{t.noShell}</div>
-          <div className="wt-muted">{t.noShellHint(user, host)}</div>
+          <div className="kt-muted">{t.noShellHint(user, host)}</div>
         </div>
       )}
 
@@ -383,25 +387,25 @@ function View({ visible = true, menuItems = [], extraTabs = [], popupUrl, childr
       ))}
 
       {loaded && sessions.length > 0 && !opened.length && !extraTabs.length && (
-        <div className="wt-card wt-empty">
+        <div className="kt-card kt-empty">
           <div>{t.background(sessions.length)}</div>
-          <div className="wt-muted">{t.backgroundHint}</div>
+          <div className="kt-muted">{t.backgroundHint}</div>
         </div>
       )}
 
       {children}
 
       {closing && (
-        <div className="wt-overlay" onClick={() => setClosing(null)}>
-          <div className="wt-modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+        <div className="kt-overlay" onClick={() => setClosing(null)}>
+          <div className="kt-modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
             <h3>{t.closeTitle(closing.title)}</h3>
             <p>{t.closeText}</p>
-            <div className="wt-actions">
-              <button className="wt-btn" onClick={() => setClosing(null)}>{t.cancel}</button>
-              <button className="wt-btn wt-primary" onClick={() => detach(closing)}>
+            <div className="kt-actions">
+              <button className="kt-btn" onClick={() => setClosing(null)}>{t.cancel}</button>
+              <button className="kt-btn kt-primary" onClick={() => detach(closing)}>
                 <Unplug size={13} /> {t.detach}
               </button>
-              <button className="wt-btn wt-danger" onClick={() => kill(closing)}>
+              <button className="kt-btn kt-danger" onClick={() => kill(closing)}>
                 <X size={13} /> {t.end}
               </button>
             </div>
@@ -416,16 +420,16 @@ function View({ visible = true, menuItems = [], extraTabs = [], popupUrl, childr
  * A single session alone in a window: no tabs, no bar, just the shell. When the
  * session ends or is detached, the window closes.
  */
-export function TerminalPopup({ id, appName, ...options }: WebtermOptions & { id: string; appName?: string }) {
+export function TerminalPopup({ id, appName, ...options }: KisterminalOptions & { id: string; appName?: string }) {
   return (
-    <WebtermProvider {...options}>
+    <KisterminalProvider {...options}>
       <Popup id={id} appName={appName} />
-    </WebtermProvider>
+    </KisterminalProvider>
   );
 }
 
 function Popup({ id, appName }: { id: string; appName?: string }) {
-  const { t, get } = useWebterm();
+  const { t, get } = useKisterminal();
   const [session, setSession] = useState<TermSession | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -443,8 +447,8 @@ function Popup({ id, appName }: { id: string; appName?: string }) {
   const onEnded = useCallback(() => window.close(), []);
 
   return (
-    <div className="wt-page wt-popup">
-      {error && <div className="wt-card wt-empty">{error}</div>}
+    <div className="kt-page kt-popup">
+      {error && <div className="kt-card kt-empty">{error}</div>}
       {session && <TermPane session={session} visible onEnded={onEnded} />}
     </div>
   );

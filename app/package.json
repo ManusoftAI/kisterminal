@@ -1,0 +1,16 @@
+{
+  "name": "kisterminal",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "A terminal for the browser that keeps running when the browser does not",
+  "type": "module",
+  "bin": { "kisterminal": "cli.mjs" },
+  "scripts": {
+    "build": "tsc -p web && vite build web",
+    "start": "node cli.mjs start",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": { "kisterminal-client": "*", "kisterminal-server": "*", "react": "^18.3.1", "react-dom": "^18.3.1" },
+  "devDependencies": { "@types/react": "^18.3.12", "@types/react-dom": "^18.3.1", "@vitejs/plugin-react": "^4.3.3", "typescript": "^5.5.0", "vite": "^5.4.10" }
+}

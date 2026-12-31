@@ -5,7 +5,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { IS_MAC } from "./device.js";
 import { openLink, oscLinkAt, urlsAround } from "./links.js";
 
-/** The background is repeated in tmux.conf (mode-style) and style.css (.wt-host). */
+/** The background is repeated in tmux.conf (mode-style) and style.css (.kt-host). */
 const THEME = {
   background: "#101010", foreground: "#d6d6d0", cursor: "#3987e5", cursorAccent: "#101010",
   selectionBackground: "rgba(57,135,229,0.35)",

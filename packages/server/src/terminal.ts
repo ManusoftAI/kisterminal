@@ -120,11 +120,11 @@ export class Sessions {
       if (this.cfg.tmuxConf !== null) return ["-f", this.cfg.tmuxConf];
       const conf = await readFile(new URL("../config/tmux.conf", import.meta.url), "utf8");
       const script =
-        'd="${XDG_CACHE_HOME:-$HOME/.cache}/webterm" && mkdir -p "$d" && cat > "$d/tmux.conf.$$" && ' +
+        'd="${XDG_CACHE_HOME:-$HOME/.cache}/kisterminal" && mkdir -p "$d" && cat > "$d/tmux.conf.$$" && ' +
         'mv "$d/tmux.conf.$$" "$d/tmux.conf" && printf %s "$d/tmux.conf"';
       const { out, err, code } = await run(this.host, ["sh", "-c", script], conf);
       if (code === 0 && out.startsWith("/")) return ["-f", out];
-      console.warn(`[webterm] could not install tmux.conf, tmux uses its defaults: ${err.trim()}`);
+      console.warn(`[kisterminal] could not install tmux.conf, tmux uses its defaults: ${err.trim()}`);
       this.confArgs = null; // try again next time
       return [];
     })();

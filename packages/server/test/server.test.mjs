@@ -8,14 +8,14 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { WebSocket } from "ws";
 
-const home = mkdtempSync(join(tmpdir(), "webterm-"));
+const home = mkdtempSync(join(tmpdir(), "kisterminal-"));
 process.env.HOME = home;
 process.env.SECRET_PASSWORD = "do-not-leak";
 delete process.env.XDG_CACHE_HOME;
 const { createTerminal, containerHost, claudeCode, DEFAULT_LAUNCHERS } = await import("../dist/index.js");
 
 const claudeDir = join(home, ".claude");
-const socket = `webterm-test-${process.pid}`;
+const socket = `kisterminal-test-${process.pid}`;
 let menu = () => DEFAULT_LAUNCHERS;
 /** A second program that does not note its tmux session, only knows the processes. */
 const otherLog = join(home, "other.log");
@@ -259,7 +259,7 @@ test("opens shells in the given folder", async () => {
 });
 
 test("installs the tmux configuration", () => {
-  const conf = readFileSync(join(home, ".cache/webterm/tmux.conf"), "utf8");
+  const conf = readFileSync(join(home, ".cache/kisterminal/tmux.conf"), "utf8");
   assert.equal(conf, readFileSync(new URL("../config/tmux.conf", import.meta.url), "utf8"));
 });
 
