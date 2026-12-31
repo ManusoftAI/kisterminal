@@ -39,7 +39,14 @@ for p in "${pids[@]}"; do wait "$p"; done
 uv run -q --no-project --with numpy python docs/film/music.py "${work}/music.wav"
 docker run --rm -u "$(id -u):$(id -g)" -v "${work}:/w" "${image}" ffmpeg -y -loglevel error -framerate 30 -i /w/out/f%05d.png -i /w/music.wav \
   -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -c:a aac -b:a 128k -shortest -movflags +faststart /w/film.mp4
-docker run --rm -u "$(id -u):$(id -g)" -v "${work}:/w" "${image}" ffmpeg -y -loglevel error -i /w/film.mp4 \
-  -vf fps=10,scale=960:-1:flags=lanczos -c:v libwebp_anim -q:v 62 -compression_level 6 -loop 0 -an /w/film.webp
+# From the pictures and not from the mp4, with a full picture every second: otherwise the last scene shines through
+uv run -q --no-project --with pillow python - "${work}" <<'PY'
+import sys
+from pathlib import Path
+from PIL import Image
+work = Path(sys.argv[1])
+frames = [Image.open(f).convert("RGB").resize((960, 540), Image.LANCZOS) for f in sorted((work / "out").glob("f*.png"))[::3]]
+frames[0].save(work / "film.webp", save_all=True, append_images=frames[1:], duration=100, loop=0, quality=75, method=4, kmin=5, kmax=10)
+PY
 cp "${work}/film.mp4" "${work}/film.webp" docs/media/
 ls -la docs/media

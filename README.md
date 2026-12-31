@@ -1,4 +1,7 @@
-<p align="center"><img src="docs/media/logo.svg" width="460" alt="kisterminal" /></p>
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/logo-light.svg" />
+  <img src="docs/media/logo.svg" width="460" alt="kisterminal" />
+</picture></p>
 
 **The terminal of your own computer, in any browser. It keeps running when the browser does not.** Start Claude Code or
 a long job at your desk, close the laptop, and carry on with the tablet or the phone, right where it was.
