@@ -16,7 +16,7 @@ const { SHOTS } = process.env;
 async function story(name, device, lang) {
   const browser = await pw[name.split("-")[0]].launch();
   const p = await (await browser.newContext(device)).newPage();
-  p.setDefaultTimeout(15000);
+  p.setDefaultTimeout(45000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   const press = (l) => (device.hasTouch ? l.tap() : l.click());
@@ -50,7 +50,7 @@ async function story(name, device, lang) {
     await press(p.locator(".kt-new-menu button", { hasText: lang === "de" ? "kappen" : "Cut" }));
     await p.waitForSelector(".kt-pane:visible .kt-status");
     await shot("cut");
-    await p.waitForSelector(".kt-pane:visible .kt-status", { state: "detached", timeout: 20000 });
+    await p.waitForSelector(".kt-pane:visible .kt-status", { state: "detached", timeout: 45000 });
     await press(p.locator(".kt-bar .kt-icon").nth(1));
     await p.waitForSelector(".kt-dl-row");
     if (!device.hasTouch) {

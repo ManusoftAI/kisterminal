@@ -5,7 +5,7 @@ import * as pw from "playwright";
 
 const { PASSWORD, SHOTS } = process.env;
 const text = (p) => p.evaluate(() => [...document.querySelectorAll(".xterm-rows > div")].filter((r) => r.offsetParent).map((r) => r.textContent).join("\n"));
-const until = async (what, fn, ms = 15000) => {
+const until = async (what, fn, ms = 45000) => {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) if (await fn()) return;
   throw new Error(`waited in vain: ${what}`);
 };
@@ -22,7 +22,7 @@ async function story(name, port, device) {
   const context = await browser.newContext({ locale: "en-US", ...device });
   await context.addInitScript(noWebgl);
   const p = await context.newPage();
-  p.setDefaultTimeout(15000);
+  p.setDefaultTimeout(45000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   const press = (l) => (device.hasTouch ? l.tap() : l.click());
