@@ -1,21 +1,14 @@
 /**
- * Finds the code blocks of Claude Code's answers on the terminal screen.
+ * Finds the code blocks of an answer on the terminal screen.
  *
- * The server delivers the original answers (transcript.ts), the screen only
- * tells where they are. Lines are compared without whitespace, so indentation
- * and tabs do not matter. This is how Claude Code draws code (2.1.358):
- *
- *   - every line indented by two columns, in lists too; if the answer starts
- *     with code, the first line has "● " instead of the indentation
- *   - lines that are too long are cut with "…" at the end, and at the start as
- *     well once scrolled sideways; below them is a line that shows "← ━━── →"
- *     on hover. Sometimes they are wrapped instead, both happens
- *   - while scrolling, the last question sticks to the top ("❯ …") and "Jump to
- *     bottom (ctrl+end) ↓" lies in the middle of the last line
- *
- * If the buttons vanish after an update of Claude Code, compare these rules with
- * `tmux capture-pane -p`. No DOM and no xterm.js in here, so it can be tested.
+ * The server delivers the original answers (webterm-server, src/agents), the
+ * screen only tells where they are. Lines are compared without whitespace, so
+ * indentation and tabs do not matter. Lines may be wrapped or cut with "…".
+ * What differs from program to program is in src/agents. No DOM and no xterm.js
+ * in here, so it can be tested.
  */
+import type { ScreenRules } from "./agents/index.js";
+
 export interface CodeBlock {
   id: string;
   lang: string;
@@ -41,7 +34,7 @@ export interface FoundBlock {
   /** The block continues above/below the visible part. */
   openTop: boolean;
   openBottom: boolean;
-  /** At least one line is cut; the scroll bar lies below. */
+  /** At least one line is cut. */
   cut: boolean;
 }
 
@@ -78,8 +71,8 @@ export function parseBlocks(id: string, text: string): CodeBlock[] {
   }
   const out: CodeBlock[] = [];
   found.forEach((f, i) => {
-    // Claude Code does not draw blank lines at the edges. A trailing newline
-    // would also run a command right when it is pasted.
+    // Blank lines at the edges are usually not drawn. A trailing newline would
+    // also run a command right when it is pasted.
     const code = f.body.join("\n").replace(/^(?:[ \t]*\n)+/, "").trimEnd();
     if (!code) return;
     out.push({
@@ -95,28 +88,6 @@ export function parseBlocks(id: string, text: string): CodeBlock[] {
 }
 
 // ---------- Blocks → screen ----------
-
-const RULE = /^─{10}/;
-const PILL = /(?:jump to bottom|new messages?)\b.*↓/i;
-const isBlank = (r: ScreenRow | undefined) => !!r && !r.text.trim();
-/** The scroll bar below cut code: blank or "← ━━── →". */
-export const isScrollBar = (r: ScreenRow | undefined) => isBlank(r) || (!!r && /^\s+←\s[─━\s]+→\s*$/.test(r.text));
-
-/** Rows in which Claude Code draws the conversation: [from, to). */
-function contentArea(rows: ScreenRow[]): [number, number] {
-  const from = rows[0]?.text.startsWith("❯") ? 1 : 0;
-  const pill = rows.findIndex((r) => PILL.test(r.text));
-  if (pill >= 0) return [from, pill];
-  // The input box lies between two solid lines at the bottom
-  let to = rows.length;
-  const rules = rows.flatMap((r, i) => (RULE.test(r.text) ? [i] : []));
-  if (rules.length) {
-    const [a, b] = [rules[rules.length - 2], rules[rules.length - 1]];
-    to = a !== undefined && rows[a + 1]?.text.startsWith("❯") ? a : b;
-  }
-  while (to > from && isBlank(rows[to - 1])) to--;
-  return [from, to];
-}
 
 /** Does the screen row show this line of code, in full or cut? */
 function fits(row: string, line: string): "full" | "cut" | null {
@@ -139,7 +110,7 @@ interface Hit extends FoundBlock {
  * `off` is the part of that line already shown, in case it is wrapped.
  */
 function align(
-  rows: ScreenRow[], packed: string[], to: number, block: CodeBlock, top: number, line: number, off = 0
+  rows: ScreenRow[], packed: string[], to: number, indent: string, block: CodeBlock, top: number, line: number, off = 0
 ): Hit | null {
   const hit: Hit = { block, top, bottom: top, openTop: line + off > 0, openBottom: false, cut: false, chars: 0 };
   let row = top;
@@ -149,7 +120,7 @@ function align(
       break;
     }
     const r = packed[row];
-    if (r && !rows[row].text.startsWith("  ")) return null;
+    if (r && !rows[row].text.startsWith(indent)) return null;
     const want = off ? block.lines[line].slice(off) : block.lines[line];
     const fit = off ? (r === want ? "full" : null) : fits(r, want);
     if (fit) {
@@ -185,11 +156,13 @@ function contextScore(rows: ScreenRow[], from: number, to: number, hit: Hit): nu
  * equally well (two versions of a script whose difference is out of sight), none
  * is returned: better no button than one that copies the wrong text.
  */
-export function findBlocks(screen: ScreenRow[], blocks: CodeBlock[]): FoundBlock[] {
+export function findBlocks(screen: ScreenRow[], blocks: CodeBlock[], rules: ScreenRules): FoundBlock[] {
   if (!blocks.length) return [];
-  const rows = screen.map((r) => ({ ...r, text: r.text.replace(/^[●⏺] /, "  ") }));
-  const packed = rows.map((r) => compact(r.text));
-  const [from, to] = contentArea(rows);
+  const { indent } = rules;
+  const rows = screen.map((r) => ({ ...r, text: r.text.replace(rules.marker, indent) }));
+  // The indentation may be visible, e.g. a line along the left edge
+  const packed = rows.map(({ text }) => compact(text.startsWith(indent) ? text.slice(indent.length) : text));
+  const [from, to] = rules.conversation(rows);
   const out: FoundBlock[] = [];
   for (let top = from; top < to; top++) {
     let hits: Hit[] = [];
@@ -197,7 +170,7 @@ export function findBlocks(screen: ScreenRow[], blocks: CodeBlock[]): FoundBlock
     for (const b of blocks) {
       // Cheap check first, this runs for every rendered frame
       if (packed[top] && (cutRow || b.lines[0].startsWith(packed[top]))) {
-        const h = align(rows, packed, to, b, top, 0);
+        const h = align(rows, packed, to, indent, b, top, 0);
         if (h) hits.push(h);
       }
       // Cut off at the top: only possible in the first visible row
@@ -205,8 +178,8 @@ export function findBlocks(screen: ScreenRow[], blocks: CodeBlock[]): FoundBlock
         b.lines.forEach((line, l) => {
           const off = packed[top] ? line.indexOf(packed[top], 1) : -1;
           const h =
-            (l > 0 ? align(rows, packed, to, b, top, l) : null) ??
-            (off > 0 ? align(rows, packed, to, b, top, l, off) : null);
+            (l > 0 ? align(rows, packed, to, indent, b, top, l) : null) ??
+            (off > 0 ? align(rows, packed, to, indent, b, top, l, off) : null);
           if (h) hits.push(h);
         });
       }

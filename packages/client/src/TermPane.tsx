@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Terminal } from "@xterm/xterm";
 import type { FitAddon } from "@xterm/addon-fit";
-import CodeFrames from "./CodeFrames.js";
-import { parseBlocks, type CodeBlock } from "./codeBlocks.js";
+import { rulesFor } from "./agents/index.js";
+import CodeFrames, { type AgentCode } from "./CodeFrames.js";
+import { parseBlocks } from "./codeBlocks.js";
 import { useWebterm } from "./context.js";
 import { createTerm, fontSizeFor } from "./createTerm.js";
 import { copyText, IS_MAC, isTouch, readClipboard } from "./device.js";
@@ -113,8 +114,8 @@ export default function TermPane({ session, visible, onEnded }: {
     return true;
   }, [flash]);
 
-  /** Code blocks from Claude Code's answers, for frame and copy button. */
-  const [codeBlocks, setCodeBlocks] = useState<CodeBlock[]>([]);
+  /** Code blocks from the answers of the agent, for frame and copy button. */
+  const [agentCode, setAgentCode] = useState<AgentCode | null>(null);
   const copyBlock = useCallback(
     (code: string): boolean => {
       // Copying takes the focus for a moment. Give it back only if the terminal
@@ -275,9 +276,10 @@ export default function TermPane({ session, visible, onEnded }: {
         } else if (msg.t === "out") {
           term.write(msg.d);
         } else if (msg.t === "code") {
+          const rules = rulesFor(msg.agent);
           const fresh = (msg.texts as { id: string; text: string }[]).flatMap((x) => parseBlocks(x.id, x.text));
-          if (msg.reset) setCodeBlocks(fresh);
-          else if (fresh.length) setCodeBlocks((old) => [...old, ...fresh].slice(-1000));
+          if (msg.reset || !rules) setAgentCode(rules && { rules, blocks: fresh });
+          else if (fresh.length) setAgentCode((old) => ({ rules, blocks: [...(old?.blocks ?? []), ...fresh].slice(-1000) }));
         } else if (msg.t === "detached") {
           over("detached", wtRef.current.t.detachedLine);
         } else if (msg.t === "exit") {
@@ -396,7 +398,7 @@ export default function TermPane({ session, visible, onEnded }: {
           text. Its children belong to xterm.js, so everything else stays outside. */}
       <div className="wt-host" ref={boxRef}>
         <div className="wt-inner" ref={hostRef} />
-        <CodeFrames termRef={termRef} boxRef={boxRef} blocks={codeBlocks} visible={visible} onCopy={copyBlock} />
+        <CodeFrames termRef={termRef} boxRef={boxRef} code={agentCode} visible={visible} onCopy={copyBlock} />
       </div>
       {isTouch() && (
         /* Without preventDefault the terminal loses focus and the keyboard closes with every tap */

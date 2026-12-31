@@ -8,7 +8,6 @@ const en = {
 
   // Session page
   newSession: "New",
-  shell: "Shell",
   reload: "Reload sessions",
   since: (cwd: string, time: string) => `${cwd} · since ${time}`,
   sleeping: "runs in the background, click to pick it up",
@@ -107,7 +106,6 @@ const de: Strings = {
   connectionLost: "Verbindung abgebrochen",
 
   newSession: "Neu",
-  shell: "Shell",
   reload: "Sitzungen neu laden",
   since: (cwd, time) => `${cwd} · seit ${time}`,
   sleeping: "läuft im Hintergrund, klicken zum Übernehmen",

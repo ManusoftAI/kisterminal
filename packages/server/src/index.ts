@@ -1,13 +1,15 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { WebSocketServer } from "ws";
+import { defaultAgents, type Agent } from "./agents/index.js";
 import { TermError } from "./errors.js";
 import { Exchange } from "./exchange.js";
 import { localHost, run, type Host } from "./host.js";
+import { cleanLaunchers, DEFAULT_LAUNCHERS, type Launcher } from "./launchers.js";
 import { Sessions } from "./terminal.js";
 
+export { claudeCode, type Agent, type CodeText, type TmuxSession } from "./agents/index.js";
+export { DEFAULT_LAUNCHERS, type Launcher } from "./launchers.js";
 export { containerHost, localHost, type Host } from "./host.js";
 export { TermError, type ErrorCode } from "./errors.js";
 export type { SessionInfo, SessionOptions } from "./terminal.js";
@@ -32,8 +34,16 @@ export interface TerminalOptions {
   tmuxSocket?: string | null;
   /** Path *on the host* of another tmux.conf. By default the bundled one is used. */
   tmuxConf?: string | null;
-  /** Claude Code's folder as seen by this process, `null` = no copy buttons. */
-  claudeDir?: string | null;
+  /**
+   * The "New" menu, Claude Code and Shell by default. A function is asked every
+   * time the menu opens, so a file can be edited without a restart.
+   */
+  launchers?: Launcher[] | (() => Launcher[] | Promise<Launcher[]>);
+  /**
+   * Programs whose code blocks get copy buttons, `[claudeCode()]` by default. Use
+   * `claudeCode({ dir })` if its folder is elsewhere, `[]` for no buttons.
+   */
+  agents?: Agent[];
   /** Folder in the user's home for uploads and downloads. */
   exchangeDir?: string;
   maxUploadBytes?: number;
@@ -91,10 +101,7 @@ export function createTerminal(options: TerminalOptions): TerminalServer {
   const sessions = new Sessions(host, {
     tmuxSocket: options.tmuxSocket === undefined ? "webterm" : options.tmuxSocket,
     tmuxConf: options.tmuxConf ?? null,
-    claudeDir:
-      options.claudeDir === undefined
-        ? process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude")
-        : options.claudeDir,
+    agents: options.agents ?? defaultAgents(),
     maxSessions: options.maxSessions ?? 8,
     keyDebug: options.keyDebug ?? false,
   });
@@ -123,6 +130,17 @@ export function createTerminal(options: TerminalOptions): TerminalServer {
       return { user, host: name, exchangeDir: `~/${exchangeDir}` };
     }));
 
+  const getLaunchers = async () => {
+    const { launchers } = options;
+    if (typeof launchers !== "function") return cleanLaunchers(launchers ?? DEFAULT_LAUNCHERS);
+    try {
+      return cleanLaunchers(await launchers());
+    } catch (e) {
+      console.warn(`[webterm] launchers: ${(e as Error).message}, using the default`);
+      return DEFAULT_LAUNCHERS;
+    }
+  };
+
   const json = (res: ServerResponse, body: unknown, status = 200) => {
     res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
     res.end(JSON.stringify(body));
@@ -135,6 +153,7 @@ export function createTerminal(options: TerminalOptions): TerminalServer {
     const session = /^\/sessions\/([^/]+)\/(kill|detach)$/.exec(path);
     if (req.method === "GET") {
       if (path === "/info") json(res, await getInfo());
+      else if (path === "/launchers") json(res, await getLaunchers());
       else if (path === "/sessions") json(res, await sessions.list());
       else if (path === "/files") json(res, await exchange.list(q.get("path") ?? ""));
       else if (path === "/download") await exchange.send(res, q.get("path"), q.get("inline") === "1");

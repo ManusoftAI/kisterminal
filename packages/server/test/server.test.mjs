@@ -12,14 +12,25 @@ const home = mkdtempSync(join(tmpdir(), "webterm-"));
 process.env.HOME = home;
 process.env.SECRET_PASSWORD = "do-not-leak";
 delete process.env.XDG_CACHE_HOME;
-const { createTerminal, containerHost } = await import("../dist/index.js");
+const { createTerminal, containerHost, claudeCode, DEFAULT_LAUNCHERS } = await import("../dist/index.js");
 
 const claudeDir = join(home, ".claude");
 const socket = `webterm-test-${process.pid}`;
+let menu = () => DEFAULT_LAUNCHERS;
+/** A second program that does not note its tmux session, only knows the processes. */
+const otherLog = join(home, "other.log");
+let otherPid = 0;
+const other = {
+  name: "other",
+  running: async (s) => (otherPid && (await s.panePids()).includes(otherPid) ? "log" : null),
+  transcript: async () => otherLog,
+  parse: (line) => [{ id: line.toString(), text: "```\n" + line + "\n```" }],
+};
 const term = createTerminal({
   authorize: (req) => req.headers.authorization === "yes" || new URL(req.url, "http://x").searchParams.get("key") === "yes",
   tmuxSocket: socket,
-  claudeDir,
+  launchers: () => menu(),
+  agents: [claudeCode({ dir: claudeDir }), other],
   maxUploadBytes: 1000,
   maxSessions: 2,
 });
@@ -198,6 +209,53 @@ test("follows the Claude Code transcript of a session", async () => {
   await until(() => texts().includes("u3:0"), "added block");
   assert.deepEqual(texts(), ["u1:0", "u3:0"]);
   await post(`/sessions/${id}/kill`);
+});
+
+test("other programs can bring their transcript, and switching resets the blocks", async () => {
+  const { id } = await (await post("/sessions")).json();
+  const c = connect(id);
+  await c.ready;
+  await until(() => c.out.includes("$") || c.out.includes("#"), "prompt");
+  writeFileSync(otherLog, "one\n");
+  otherPid = Number(execFileSync("tmux", ["-L", socket, "display", "-p", "-t", `${id}:`, "#{pane_pid}"], { encoding: "utf8" }));
+  const code = () => c.msgs.filter((m) => m.t === "code");
+  c.send({ t: "in", d: "\r" });
+  await until(() => code().some((m) => m.agent === "other" && m.texts[0]?.id === "one"), "block of the other program");
+  otherPid = 0;
+  c.send({ t: "in", d: "\r" });
+  await until(() => code().at(-1).agent === null, "blocks are gone when it ends");
+  assert.deepEqual(code().at(-1), { t: "code", agent: null, texts: [], reset: true });
+  await post(`/sessions/${id}/kill`);
+});
+
+test("the menu can be configured and survives mistakes", async () => {
+  const get = async () => (await call("/launchers")).json();
+  assert.equal((await fetch(`${base}/api/term/launchers`)).status, 401);
+  assert.deepEqual((await get()).map((l) => l.label), ["Claude Code", "Shell"]);
+  menu = () => [{ label: "Codex", command: "codex", cwd: "~/code", extra: 1 }, { command: "x" }, null, { label: "Bad", command: 5 }];
+  assert.deepEqual(await get(), [{ label: "Codex", command: "codex", cwd: "~/code" }]);
+  menu = () => [];
+  assert.deepEqual(await get(), []);
+  for (const broken of [() => JSON.parse("{"), () => ({})]) {
+    menu = broken;
+    assert.deepEqual(await get(), DEFAULT_LAUNCHERS);
+  }
+});
+
+test("opens shells in the given folder", async () => {
+  mkdirSync(join(home, "my code"));
+  for (const [cwd, want] of [["~/my code", join(home, "my code")], ["~", home], [undefined, home], ["/usr", "/usr"]]) {
+    const { id } = await (await post("/sessions", { cwd })).json();
+    const path = () => {
+      try {
+        return execFileSync("tmux", ["-L", socket, "display", "-p", "-t", `${id}:`, "#{session_path}"], { encoding: "utf8", stdio: "pipe" }).trim();
+      } catch {
+        return ""; // the tmux server is still starting
+      }
+    };
+    await until(() => path() === want, `${cwd} -> ${want}`);
+    await post(`/sessions/${id}/kill`);
+  }
 });
 
 test("installs the tmux configuration", () => {

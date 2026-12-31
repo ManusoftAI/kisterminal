@@ -40,6 +40,34 @@ server.on("upgrade", (req, socket, head) => {
 foreign origins are rejected as well. All options are documented in
 `packages/server/src/index.ts`.
 
+### The "New" menu
+
+Claude Code and Shell by default. `launchers` replaces the list; an entry opens a
+shell and types a command into it:
+
+```js
+launchers: async () => JSON.parse(await readFile("launchers.json", "utf8")),
+```
+
+```json
+[
+  { "label": "Claude Code", "command": "claude", "icon": "sparkles" },
+  { "label": "Codex", "command": "codex", "cwd": "~/code", "icon": "bot" },
+  { "label": "Shell", "icon": "terminal" }
+]
+```
+
+As a function it is asked every time the menu opens, so the file can be edited
+without a restart. Broken entries are skipped with a warning. Icons: `sparkles`,
+`terminal`, `bot`, `code`, `server`, `shield`, `database`, `wrench`, `folder`.
+
+### Copy buttons for other programs
+
+Any program runs in here, but the copy buttons need to know it: where it keeps its
+transcript, and how it draws code. So far that is only Claude Code. A new one takes
+two small files, one in each package; `packages/server/src/agents/index.ts`
+explains how. The option `agents` picks the programs, `[]` switches the buttons off.
+
 The host needs tmux ≥ 3.4 (older versions are untested), bash and python3. By default shells open on the
 machine the server runs on. From a container use
 `host: containerHost({ user: "me" })`; it needs `privileged: true`, `pid: host`
@@ -57,8 +85,8 @@ import "webterm-client/style.css";
 <TerminalView visible={tab === "terminal"} lang="en" onUnauthorized={showLogin} />
 ```
 
-Place it in a flex column. `launchers` adds entries to the "New" menu,
-`extraTabs` adds tabs that are no shells, `--wt-*` variables set the colours.
+Place it in a flex column. `menuItems` adds entries to the "New" menu
+that do something in the page, `extraTabs` adds tabs that are no shells, `--wt-*` variables set the colours.
 
 ## Development
 
@@ -76,7 +104,7 @@ listens on 127.0.0.1.
 
 These may break with an update and are the first places to look at:
 
-- `packages/server/src/transcript.ts` reads Claude Code's own files,
-  `packages/client/src/codeBlocks.ts` knows how it draws code (checked with 2.1.358)
+- `packages/server/src/agents/claude.ts` reads Claude Code's own files,
+  `packages/client/src/agents/claude.ts` knows how it draws code (checked with 2.1.358)
 - `oscLinkAt` in `packages/client/src/links.ts` and the iPhone Mirroring part of
   `createTerm.ts` rely on xterm.js internals (6.0.0, pinned)

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { spawn as spawnPty, type IPty } from "node-pty";
 import { WebSocket } from "ws";
+import type { Agent } from "./agents/index.js";
 import { TermError } from "./errors.js";
 import { hostEnv, run, shellQuote, type Host } from "./host.js";
 import { TranscriptFeed } from "./transcript.js";
@@ -38,7 +39,7 @@ interface Session {
 
 export interface SessionOptions {
   title?: string;
-  /** Start folder, the home folder by default. */
+  /** Start folder, "~" works. The home folder by default. */
   cwd?: string;
   cols?: number;
   rows?: number;
@@ -49,7 +50,7 @@ export interface SessionOptions {
 export interface SessionsConfig {
   tmuxSocket: string | null;
   tmuxConf: string | null;
-  claudeDir: string | null;
+  agents: Agent[];
   maxSessions: number;
   keyDebug: boolean;
 }
@@ -73,6 +74,13 @@ function sessionName(title: string): string {
   const slug =
     title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20) || "shell";
   return `${slug}-${randomUUID().slice(0, 4)}`;
+}
+
+/** Start folder for the shell. Quoted, "~" would be an ordinary character. */
+function shellFolder(cwd: string): string {
+  const [, rest] = /^~(?:$|\/)(.*)$/.exec(cwd) ?? [];
+  if (rest === undefined) return cwd ? shellQuote(cwd) : '"$HOME"';
+  return rest ? `"$HOME"/${shellQuote(rest)}` : '"$HOME"';
 }
 
 function sendJson(ws: WebSocket, msg: unknown) {
@@ -152,6 +160,11 @@ export class Sessions {
     return (await this.tmux("has-session", "-t", target(name))).code === 0;
   }
 
+  private async panePids(name: string): Promise<number[]> {
+    const { out } = await this.tmux("list-panes", "-s", "-t", target(name), "-F", "#{pane_pid}");
+    return out.split("\n").map(Number).filter((pid) => pid > 0);
+  }
+
   async create(opts: SessionOptions): Promise<string> {
     const name = sessionName(String(opts.title ?? "").trim() || "Shell");
     const cwd = String(opts.cwd ?? "").trim();
@@ -184,7 +197,7 @@ export class Sessions {
     const script = [
       "export TERM=xterm-256color COLORTERM=truecolor",
       '[ -n "$LANG" ] || export LANG=C.UTF-8',
-      `exec tmux ${this.socketArgs.join(" ")} ${conf} new-session -A -s ${shellQuote(name)} -c ${cwd ? shellQuote(cwd) : '"$HOME"'}`,
+      `exec tmux ${this.socketArgs.join(" ")} ${conf} new-session -A -s ${shellQuote(name)} -c ${shellFolder(cwd)}`,
     ].join("; ");
     const [file, ...args] = this.host.terminal(script);
     const size = { cols: clamp(cols, 20, 500, 120), rows: clamp(rows, 5, 200, 32) };
@@ -197,8 +210,8 @@ export class Sessions {
       chunks: [],
       chunkBytes: 0,
       clients: new Set(),
-      code: new TranscriptFeed(this.cfg.claudeDir, name, (texts, reset) => {
-        for (const ws of session.clients) sendJson(ws, { t: "code", texts, reset });
+      code: new TranscriptFeed(this.cfg.agents, { name, panePids: () => this.panePids(name) }, (update) => {
+        for (const ws of session.clients) sendJson(ws, { t: "code", ...update });
       }),
     };
     this.local.set(name, session);
@@ -288,7 +301,7 @@ export class Sessions {
     sendJson(ws, {
       t: "attach", id: session.id, cols: session.cols, rows: session.rows, history: session.chunks.join(""),
     });
-    sendJson(ws, { t: "code", texts: session.code.texts, reset: true });
+    sendJson(ws, { t: "code", ...session.code.snapshot() });
     session.code.poke();
 
     ws.on("message", (raw) => {

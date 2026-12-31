@@ -2,11 +2,12 @@ import {
   forwardRef, Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState, type ForwardedRef, type ReactNode,
 } from "react";
 import {
-  Plus, X, TerminalSquare, Sparkles, RefreshCw, Moon, Unplug,
+  Plus, X, TerminalSquare, RefreshCw, Moon, Unplug,
   Maximize2, Minimize2, Expand, Shrink, ExternalLink, Paperclip, Download,
 } from "lucide-react";
 import { useWebterm, WebtermProvider, type WebtermOptions } from "./context.js";
 import { isTouch } from "./device.js";
+import { LauncherIcon, type Launcher } from "./launchers.js";
 import TermPane, { DOWNLOAD_EVENT, UPLOAD_EVENT, type TermSession } from "./TermPane.js";
 
 // Keyboard Lock API: keeps Esc with the page in full screen. Secure contexts only.
@@ -16,8 +17,11 @@ declare global {
   }
 }
 
-/** Another entry in the "New" menu, below Claude Code and Shell. */
-export interface Launcher {
+/**
+ * Another entry in the "New" menu, for things only the page can do. What just
+ * opens a shell with a command belongs into the server's option `launchers`.
+ */
+export interface MenuItem {
   label: string;
   icon?: ReactNode;
   tooltip?: string;
@@ -41,7 +45,7 @@ export interface TerminalHandle {
   /** Shows a session or an extra tab. */
   activate: (id: string) => void;
   /** Opens a new shell and optionally types a command into it. */
-  newSession: (title: string, run?: string) => Promise<void>;
+  newSession: (title: string, run?: string, cwd?: string) => Promise<void>;
   /** Shows a message above the terminal, null removes it. */
   showError: (message: string | null) => void;
 }
@@ -49,7 +53,7 @@ export interface TerminalHandle {
 export interface TerminalViewProps extends WebtermOptions {
   /** Keep the view mounted and hide it with this: scrollback and focus survive. */
   visible?: boolean;
-  launchers?: Launcher[];
+  menuItems?: MenuItem[];
   extraTabs?: ExtraTab[];
   /**
    * Address of a page that shows <TerminalPopup id> for this session. Without it
@@ -73,7 +77,7 @@ export default TerminalView;
 
 const isExtra = (id: string | null) => !!id && id.includes(":");
 
-function View({ visible = true, launchers = [], extraTabs = [], popupUrl, children, handle }: TerminalViewProps & {
+function View({ visible = true, menuItems = [], extraTabs = [], popupUrl, children, handle }: TerminalViewProps & {
   handle: ForwardedRef<TerminalHandle>;
 }) {
   const { t, get, post, time, user, host, exchangeDir } = useWebterm();
@@ -92,6 +96,7 @@ function View({ visible = true, launchers = [], extraTabs = [], popupUrl, childr
   const [maximized, setMaximized] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [newMenu, setNewMenu] = useState(false);
+  const [launchers, setLaunchers] = useState<Launcher[]>([]);
   const [toolSlot, setToolSlot] = useState<HTMLDivElement | null>(null);
   const touch = isTouch();
 
@@ -168,6 +173,11 @@ function View({ visible = true, launchers = [], extraTabs = [], popupUrl, childr
     return () => clearInterval(timer);
   }, [visible, refresh]);
 
+  // Asked again whenever the menu opens: the list may have been edited meanwhile
+  useEffect(() => {
+    get<Launcher[]>("/launchers").then(setLaunchers).catch((e: Error) => newMenu && setError(e.message));
+  }, [get, newMenu]);
+
   /** At first sight open the newest session, so the shell is back after a restart. */
   const autoOpened = useRef(false);
   useEffect(() => {
@@ -183,10 +193,10 @@ function View({ visible = true, launchers = [], extraTabs = [], popupUrl, childr
     setActiveId(id);
   };
 
-  const newSession = async (title: string, run?: string) => {
+  const newSession = async (title: string, run?: string, cwd?: string) => {
     setError(null);
     try {
-      const { id } = await post<{ id: string }>("/sessions", { title, run, cols: 120, rows: 32 });
+      const { id } = await post<{ id: string }>("/sessions", { title, run, cwd, cols: 120, rows: 32 });
       setSessions(await get<TermSession[]>("/sessions"));
       openSession(id);
     } catch (e) {
@@ -307,7 +317,7 @@ function View({ visible = true, launchers = [], extraTabs = [], popupUrl, childr
           <button
             className={"wt-btn wt-sm" + (newMenu ? " wt-primary" : "")}
             onClick={() => setNewMenu((v) => !v)}
-            title={["Claude Code", t.shell, ...launchers.map((l) => l.label)].join(", ")}
+            title={[...launchers, ...menuItems].map((l) => l.label).join(", ")}
           >
             <Plus size={13} /> {t.newSession}
           </button>
@@ -315,15 +325,14 @@ function View({ visible = true, launchers = [], extraTabs = [], popupUrl, childr
             <>
               <div className="wt-new-shade" onClick={() => setNewMenu(false)} />
               <div className="wt-new-menu" onClick={() => setNewMenu(false)}>
-                <button onClick={() => newSession("Claude Code", "claude")}>
-                  <Sparkles size={14} /> Claude Code
-                </button>
-                <button onClick={() => newSession("Shell")}>
-                  <TerminalSquare size={14} /> {t.shell}
-                </button>
-                {launchers.map((l) => (
-                  <button key={l.label} onClick={l.onSelect} title={l.tooltip}>
-                    {l.icon} {l.label}
+                {launchers.map((l, i) => (
+                  <button key={i} onClick={() => newSession(l.label, l.command, l.cwd)} title={l.tooltip ?? l.command}>
+                    <LauncherIcon name={l.icon} /> {l.label}
+                  </button>
+                ))}
+                {menuItems.map((m) => (
+                  <button key={m.label} onClick={m.onSelect} title={m.tooltip}>
+                    {m.icon} {m.label}
                   </button>
                 ))}
                 <hr />

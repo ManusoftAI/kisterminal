@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { Check, Copy } from "lucide-react";
 import type { Terminal } from "@xterm/xterm";
 import { useWebterm } from "./context.js";
-import { findBlocks, isScrollBar, type CodeBlock, type ScreenRow } from "./codeBlocks.js";
+import type { ScreenRules } from "./agents/index.js";
+import { findBlocks, type CodeBlock, type ScreenRow } from "./codeBlocks.js";
+
+export interface AgentCode {
+  rules: ScreenRules;
+  blocks: CodeBlock[];
+}
 
 /** Position in pixels, relative to the box around the terminal. */
 interface Frame {
@@ -49,11 +55,11 @@ function readScreen(term: Terminal): ScreenRow[] {
   return rows;
 }
 
-function layout(term: Terminal, box: HTMLElement, blocks: CodeBlock[], small: boolean): Frame[] {
+function layout(term: Terminal, box: HTMLElement, { blocks, rules }: AgentCode, small: boolean): Frame[] {
   const screen = term.element?.querySelector<HTMLElement>(".xterm-screen");
   if (!screen || !screen.clientWidth || !term.cols || !term.rows) return [];
   const rows = readScreen(term);
-  const found = findBlocks(rows, blocks);
+  const found = findBlocks(rows, blocks, rules);
   if (!found.length) return [];
 
   const s = screen.getBoundingClientRect();
@@ -71,7 +77,7 @@ function layout(term: Terminal, box: HTMLElement, blocks: CodeBlock[], small: bo
     const free = (r: number) => (rows[r]?.width ?? 0) <= right - btnCols;
 
     // The scroll bar below cut code belongs into the frame
-    const bottom = f.cut && !f.openBottom && isScrollBar(rows[f.bottom + 1]) ? f.bottom + 1 : f.bottom;
+    const bottom = f.cut && !f.openBottom && rows[f.bottom + 1] && rules.isScrollBar?.(rows[f.bottom + 1]) ? f.bottom + 1 : f.bottom;
     const prev = i ? found[i - 1].bottom + (found[i - 1].cut ? 1 : 0) : -1;
     const header = !f.openTop && f.top > 0 && f.top - 1 > prev && !rows[f.top - 1].text.trim();
 
@@ -113,14 +119,15 @@ function layout(term: Terminal, box: HTMLElement, blocks: CodeBlock[], small: bo
 }
 
 /**
- * Frame and copy button around the code blocks Claude Code shows right now. Lies
+ * Frame and copy button around the code blocks an agent shows right now. Lies
  * above the terminal and lets everything but the buttons through, so selecting,
- * links and mouse clicks in Claude Code keep working.
+ * links and mouse clicks keep working.
  */
-export default function CodeFrames({ termRef, boxRef, blocks, visible, onCopy }: {
+export default function CodeFrames({ termRef, boxRef, code, visible, onCopy }: {
   termRef: RefObject<Terminal | null>;
   boxRef: RefObject<HTMLElement>;
-  blocks: CodeBlock[];
+  /** null = no agent runs here, or an unknown one */
+  code: AgentCode | null;
   visible: boolean;
   /** true = it worked */
   onCopy: (code: string) => boolean;
@@ -136,7 +143,7 @@ export default function CodeFrames({ termRef, boxRef, blocks, visible, onCopy }:
     const term = termRef.current;
     const box = boxRef.current;
     if (!term || !box) return;
-    if (!visible || !blocks.length) {
+    if (!visible || !code?.blocks.length) {
       setFrames([]);
       return;
     }
@@ -145,7 +152,7 @@ export default function CodeFrames({ termRef, boxRef, blocks, visible, onCopy }:
     const update = () => {
       raf = 0;
       const isSmall = box.clientWidth < 560;
-      const next = layout(term, box, blocks, isSmall);
+      const next = layout(term, box, code, isSmall);
       const sig = JSON.stringify(next);
       if (sig === last) return;
       last = sig;
@@ -164,7 +171,7 @@ export default function CodeFrames({ termRef, boxRef, blocks, visible, onCopy }:
       subs.forEach((d) => d.dispose());
       ro.disconnect();
     };
-  }, [termRef, boxRef, blocks, visible]);
+  }, [termRef, boxRef, code, visible]);
 
   const copy = (f: Frame) => {
     if (!onCopy(f.code)) return;

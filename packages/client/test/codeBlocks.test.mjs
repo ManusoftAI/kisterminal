@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findBlocks, parseBlocks } from "../dist/codeBlocks.js";
+import { rulesFor } from "../dist/agents/index.js";
+import { findBlocks as find, parseBlocks } from "../dist/codeBlocks.js";
 import { toRel } from "../dist/DownloadDialog.js";
 import { trimUrl } from "../dist/links.js";
 
+const claude = rulesFor("claude");
+const findBlocks = (rows, blocks) => find(rows, blocks, claude);
 const screen = (...lines) => lines.map((text) => ({ text, width: text.trimEnd().length }));
 const fence = (lang, code) => "```" + lang + "\n" + code + "\n```";
 
@@ -36,6 +39,22 @@ test("finds wrapped lines and blocks cut off at the edges", () => {
   assert.deepEqual([wrapped.top, wrapped.bottom], [0, 3]);
   const [cut] = findBlocks(screen("  third line", "", "  text"), blocks);
   assert.equal(cut.openTop, true);
+});
+
+test("ignores the input box and the pinned question of Claude Code", () => {
+  const blocks = parseBlocks("x", fence("sh", "ls"));
+  const line = "─".repeat(40);
+  const hits = findBlocks(screen("❯ ls", "  ls", "", line, "❯ ls", "  ls", line, "  ls"), blocks);
+  assert.deepEqual(hits.map((h) => h.top), [1]);
+});
+
+test("other programs bring their own rules, unknown ones get no buttons", () => {
+  const rules = { indent: "| ", marker: /^> /, conversation: (rows) => [0, rows.length - 1] };
+  const blocks = parseBlocks("x", fence("sh", "cd /tmp\nls"));
+  const hits = find(screen("> cd /tmp", "| ls", "", "| cd /tmp"), blocks, rules);
+  assert.deepEqual(hits.map((h) => [h.top, h.bottom]), [[0, 1]]);
+  assert.equal(find(screen("  cd /tmp", "  ls", ""), blocks, rules).length, 0);
+  for (const name of ["something", "constructor", null, undefined]) assert.equal(rulesFor(name), null);
 });
 
 test("no button when two different blocks fit equally well", () => {
