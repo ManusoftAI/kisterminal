@@ -22,7 +22,8 @@
 
 /* ---------- Page ---------- */
 /* Fills a flex column. The page around it should not scroll. */
-.kt-page { flex: 1; min-height: 0; flex-direction: column; gap: 10px; color: var(--kt-ink); }
+.kt-page {
+  min-width: 0; /* the row of keys must not make the page wider than a phone */ flex: 1; min-height: 0; flex-direction: column; gap: 10px; color: var(--kt-ink); }
 /* Above the page, below the dialogs (z-index 50). */
 .kt-page.kt-maximized {
   position: fixed;
@@ -59,6 +60,7 @@
 .kt-error { border-color: var(--kt-critical); margin-bottom: 10px; }
 .kt-empty { max-width: 620px; }
 .kt-empty .kt-muted { margin-top: 6px; }
+.kt-start { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .kt-btn {
   display: inline-flex;
   align-items: center;

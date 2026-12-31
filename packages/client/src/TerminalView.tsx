@@ -372,6 +372,13 @@ function View({ visible = true, menuItems = [], maximize = true, extraTabs = [],
       {loaded && !sessions.length && !extraTabs.length && (
         <div className="kt-card kt-empty">
           <div>{t.noShell}</div>
+          <div className="kt-start">
+            {launchers.map((l, i) => (
+              <button key={i} className="kt-btn" onClick={() => newSession(l.label, l.command, l.cwd)} title={l.tooltip ?? l.command}>
+                <LauncherIcon name={l.icon} /> {l.label}
+              </button>
+            ))}
+          </div>
           <div className="kt-muted">{t.noShellHint(user, host)}</div>
         </div>
       )}
