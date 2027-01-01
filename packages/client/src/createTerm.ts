@@ -169,18 +169,18 @@ export function createTerm(host: HTMLElement, hooks: TermHooks): { term: Termina
   // ---------- Keyboard ----------
 
   /**
-   * Cmd+V is left to the browser: it fires a paste event at the hidden textarea.
-   * Some browsers do not when the page is no secure context, so check shortly
-   * after and open the paste dialog instead.
+   * Pasting is left to the browser: it fires a paste event at the hidden textarea,
+   * also over http, where the page itself may not read the clipboard. Some
+   * browsers do not, so check shortly after and do it ourselves.
    */
   let pasteSeen = false;
   const markPaste = () => {
     pasteSeen = true;
   };
-  const pasteWatchdog = () => {
+  const pasteWatchdog = (otherwise: () => void) => {
     pasteSeen = false;
     window.setTimeout(() => {
-      if (!pasteSeen) hooks.openPasteDialog();
+      if (!pasteSeen) otherwise();
     }, 300);
   };
 
@@ -204,11 +204,11 @@ export function createTerm(host: HTMLElement, hooks: TermHooks): { term: Termina
     }
     if (copyKeys && key === "v") {
       if (IS_MAC && e.metaKey && !e.shiftKey) {
-        pasteWatchdog();
+        pasteWatchdog(hooks.openPasteDialog);
         return true;
       }
-      hooks.paste();
-      return handled();
+      pasteWatchdog(hooks.paste);
+      return false; // not for the shell, and not handled either
     }
     // macOptionIsMeta turns Option+key into ESC+key. On German and Swiss Mac
     // keyboards @ # | [ ] { } \ ~ are typed with Option, though (Option+G = @).

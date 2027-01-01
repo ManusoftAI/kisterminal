@@ -43,6 +43,27 @@ await Promise.all(Object.keys(DEVICES).map((name, i) =>
     await see("two-42");
     await run("exit");
 
+    if (!touch) {
+      step("paste with the keys, also over http");
+      await run("clear");
+      await p.evaluate(() => {
+        Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }); // as with any address but localhost
+        const field = document.body.appendChild(document.createElement("textarea"));
+        field.value = "echo keys-$((40+2))";
+        field.select();
+        document.execCommand("copy");
+        field.remove();
+      });
+      await focus();
+      await p.keyboard.press("Control+Shift+V");
+      await see("echo keys-");
+      await sleep(500);
+      assert.equal(await p.locator(".kt-modal:visible").count(), 0, "no field asks for it");
+      assert.equal((await text(p)).split("echo keys-").length, 2, "only once");
+      await p.keyboard.press("Enter");
+      await see("keys-42");
+    }
+
     step("upload");
     await run("clear");
     await p.locator(".kt-pane:visible input[type=file]").setInputFiles([
