@@ -66,3 +66,4 @@ Put it into a flex column with a height. Hide it with `visible` instead of takin
 
 Colours are CSS variables, `--kt-accent` and others at the top of [`style.css`](../packages/client/style.css).
 On phones set your page to the height `var(--kt-viewport-height, 100dvh)`: the client keeps it up to date while the keyboard is open.
+Put `minimum-scale=1` into the viewport `<meta>`, otherwise Safari may zoom out further and further when the phone is turned.
