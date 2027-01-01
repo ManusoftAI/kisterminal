@@ -44,9 +44,9 @@ Uploads and downloads use one folder on your computer, `~/exchange`, and nothing
 - **To the computer:** the paper clip, or drop a file on the terminal. The path is typed into the shell, so you
   can go on with "have a look at" and send it.
 - **From the computer:** the arrow button lists the folder, newest first. The eye shows pictures and PDFs right in the browser.
-  Tell your agent: "put the result into ~/exchange".
+  The button at the end of a folder gets all of it as one ZIP. Tell your agent: "put the result into ~/exchange".
 
-Files with a dot at the start are hidden, links to other places are refused.
+Files with a dot at the start are hidden, links to other places are refused. Both are not in the ZIP either.
 
 ## If something is wrong
 

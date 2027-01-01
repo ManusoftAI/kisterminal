@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUp, Download, Eye, Folder, FileText } from "lucide-react";
+import { ArrowUp, Download, Eye, Folder, FolderDown, FileText } from "lucide-react";
 import { fmtBytes, useKisterminal } from "./context.js";
 
 interface FileEntry {
@@ -47,7 +47,7 @@ export function toRel(raw: string, exchangeDir: string): string {
  * Gets files from the exchange folder, the counterpart of the paper clip. A path
  * can be pasted at the top, a file is then downloaded right away.
  *
- * Downloads are real <a download> links and no fetch: that way they end up in
+ * A folder arrives as a ZIP. Downloads are real <a download> links and no fetch: that way they end up in
  * the download folder (on the iPad in Files), and large ones do not have to fit
  * into the memory of the page.
  */
@@ -124,10 +124,20 @@ export default function DownloadDialog({ onClose }: { onClose: () => void }) {
           {listing && !listing.entries.length && <div className="kt-muted kt-dl-empty">{t.emptyFolder}</div>}
           {listing?.entries.map((f) =>
             f.dir ? (
-              <button key={f.name} className="kt-dl-row" onClick={() => open(join(listing.path, f.name))}>
-                <Folder size={15} className="kt-dl-ico kt-dir" />
-                <span className="kt-dl-name">{f.name}</span>
-              </button>
+              <div key={f.name} className="kt-dl-row kt-dl-folder">
+                <button onClick={() => open(join(listing.path, f.name))}>
+                  <Folder size={15} className="kt-dl-ico kt-dir" />
+                  <span className="kt-dl-name">{f.name}</span>
+                </button>
+                <a
+                  className="kt-btn kt-sm kt-icon"
+                  href={fileUrl(join(listing.path, f.name))}
+                  download={`${f.name}.zip`}
+                  title={t.downloadFolder}
+                >
+                  <FolderDown size={13} />
+                </a>
+              </div>
             ) : (
               <div key={f.name} className="kt-dl-row">
                 <FileText size={15} className="kt-dl-ico" />

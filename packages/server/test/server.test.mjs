@@ -183,7 +183,7 @@ test("nothing leads out of the exchange folder", async () => {
   symlinkSync(home, join(dir, "dirlink"));
   execFileSync("mkfifo", [join(dir, "fifo")]);
   mkdirSync(join(dir, "sub"));
-  for (const p of ["../secret", "/etc/passwd", "sub/../../secret", ".hidden", "a//b", "link", "dirlink/secret", "fifo", "sub", ""]) {
+  for (const p of ["../secret", "/etc/passwd", "sub/../../secret", ".hidden", "a//b", "link", "dirlink/secret", "fifo", ""]) {
     const res = await call(`/download?path=${encodeURIComponent(p)}`);
     assert.equal(res.status, 400, p);
   }
@@ -191,6 +191,26 @@ test("nothing leads out of the exchange folder", async () => {
   assert.equal((await call("/files?path=dirlink")).status, 400);
   const names = (await (await call("/files?path=")).json()).entries.map((e) => e.name);
   assert.ok(!names.includes("link") && !names.includes("fifo") && names[0] === "sub");
+});
+
+test("a folder comes as a ZIP of what the dialog shows", async () => {
+  const dir = join(home, "exchange/Größe 1");
+  mkdirSync(join(dir, "de/empty"), { recursive: true });
+  writeFileSync(join(dir, "index.html"), "<a>");
+  writeFileSync(join(dir, "de/big"), "0123456789".repeat(300_000));
+  writeFileSync(join(dir, ".env"), "secret");
+  symlinkSync(home, join(dir, "way out"));
+  symlinkSync(join(home, "secret"), join(dir, "de/link"));
+  execFileSync("mkfifo", [join(dir, "fifo")]);
+  const res = await call(`/download?inline=1&path=${encodeURIComponent("Größe 1")}`);
+  assert.equal(res.headers.get("content-type"), "application/zip");
+  assert.match(res.headers.get("content-disposition"), /^attachment; .*''Gr%C3%B6%C3%9Fe%201\.zip$/);
+  const file = join(home, "got.zip");
+  writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  const look = "import json, sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(json.dumps({i.filename: i.file_size for i in z.infolist()}))";
+  assert.deepEqual(JSON.parse(execFileSync("python3", ["-c", look, file], { encoding: "utf8" })), {
+    "Größe 1/": 0, "Größe 1/de/": 0, "Größe 1/de/big": 3_000_000, "Größe 1/de/empty/": 0, "Größe 1/index.html": 3,
+  });
 });
 
 test("follows the Claude Code transcript of a session", async () => {

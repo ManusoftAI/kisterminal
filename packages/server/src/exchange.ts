@@ -67,13 +67,15 @@ export function safeName(raw: string): { base: string; ext: string } {
  * plain message) on stderr.
  *
  *   list <rel>          → JSON: folder content or {"kind":"file"}
- *   read <rel>          → a line with the size, then exactly that many bytes
+ *   read <rel>          → a line with the size, then exactly that many bytes. A
+ *                         folder: the line "zip", then a ZIP of what `list`
+ *                         shows in it, made on the way, nothing is stored
  *   write <base> <ext>  → creates base+ext (or base-1+ext …), prints the
  *                         absolute path and writes stdin into it
  *   rm <name>           → removes one file directly in the folder
  */
 const EXCHANGE_PY = String.raw`
-import errno, json, os, stat, sys
+import errno, json, os, stat, sys, time, zipfile
 
 def fail(msg):
     sys.stderr.write(msg + "\n")
@@ -126,6 +128,38 @@ def walk(p):
         fd = nfd
     return fd
 
+def pack(z, fd, into, missing):
+    """What is in the folder fd, by the same rules as above: no links, no dot files."""
+    z.writestr(into, b"")
+    for name in sorted(os.listdir(fd)):
+        if not valid(name):
+            continue
+        shown = into + os.fsencode(name).decode("utf-8", "replace")
+        try:
+            f = os.open(name, os.O_RDONLY | os.O_NONBLOCK | NF, dir_fd=fd)
+        except OSError as e:
+            if e.errno == errno.EACCES:
+                missing.append(shown)
+            if e.errno in (errno.EACCES, errno.ELOOP, errno.ENOENT, errno.ENXIO):
+                continue
+            raise
+        st = os.fstat(f)
+        if stat.S_ISDIR(st.st_mode):
+            pack(z, f, shown + "/", missing)
+        elif stat.S_ISREG(st.st_mode):
+            os.set_blocking(f, True)
+            at = time.localtime(st.st_mtime)[:6]
+            info = zipfile.ZipInfo(shown, at if 1980 <= at[0] < 2108 else (1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = (st.st_mode & 0xFFFF) << 16
+            with z.open(info, "w", force_zip64=st.st_size > 1 << 30) as to:
+                while True:
+                    chunk = os.read(f, 1 << 20)
+                    if not chunk:
+                        break
+                    to.write(chunk)
+        os.close(f)
+
 cmd = sys.argv[2]
 if cmd == "list":
     fd = walk(parts(sys.argv[3]))
@@ -155,12 +189,23 @@ elif cmd == "read":
         fail("is_a_folder")
     fd = walk(p)
     st = os.fstat(fd)
+    out = sys.stdout.buffer
     if stat.S_ISDIR(st.st_mode):
-        fail("is_a_folder")
+        try:
+            os.listdir(fd)
+        except OSError as e:
+            oserr(e)
+        out.write(b"zip\n")
+        missing = []
+        with zipfile.ZipFile(out, "w") as z:
+            pack(z, fd, p[-1] + "/", missing)
+            if missing:
+                z.writestr(p[-1] + "/not-included.txt", "Not allowed to read:\n" + "\n".join(missing) + "\n")
+        out.flush()
+        sys.exit(0)
     if not stat.S_ISREG(st.st_mode):
         fail("not_a_file")
     os.set_blocking(fd, True)
-    out = sys.stdout.buffer
     out.write(b"%d\n" % st.st_size)
     left = st.st_size
     while left > 0:
@@ -330,7 +375,7 @@ export class Exchange {
   }
 
   /**
-   * Streams a file. `inline` shows it in the browser (from there iOS can save an
+   * Streams a file, or a folder as a ZIP. `inline` shows a file in the browser (from there iOS can save an
    * image to Photos), otherwise it is a download.
    *
    * The script sends the size first, so errors arrive before any header is out.
@@ -340,10 +385,9 @@ export class Exchange {
   send(res: ServerResponse, raw: unknown, inline: boolean): Promise<void> {
     const rel = cleanRel(raw);
     if (!rel) return Promise.reject(new TermError("is_a_folder"));
-    const name = rel.split("/").pop()!;
+    let name = rel.split("/").pop()!;
     const ext = name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";
     const type = (Object.hasOwn(TYPES, ext) && TYPES[ext]) || "application/octet-stream";
-    const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
 
     const child = this.spawn("read", rel);
     child.stdin!.on("error", () => {}).end();
@@ -369,22 +413,29 @@ export class Exchange {
         }
         started = true;
         stdout.off("data", onData);
+        const size = head.subarray(0, nl).toString();
+        const zip = size === "zip";
+        if (zip) name += ".zip";
+        const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
         res.writeHead(200, {
-          "Content-Type": type,
-          "Content-Length": head.subarray(0, nl).toString(),
-          "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+          "Content-Type": zip ? TYPES.zip : type,
+          ...(!zip && { "Content-Length": size }), // nobody knows it before
+          "Content-Disposition": `${inline && !zip ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`,
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
           "Content-Security-Policy": "sandbox",
         });
         res.write(head.subarray(nl + 1));
-        stdout.pipe(res);
+        stdout.pipe(res, { end: false });
         resolve();
       };
       stdout.on("data", onData);
       child.on("error", (e) => reject(hostError(e.message)));
-      child.on("close", () => {
+      child.on("close", (code) => {
         if (!started) reject(hostError(err));
+        // Half a ZIP must not look like a finished download
+        else if (code === 0) res.end();
+        else res.destroy();
       });
     });
   }

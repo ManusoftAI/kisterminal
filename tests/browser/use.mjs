@@ -88,6 +88,20 @@ await Promise.all(Object.keys(DEVICES).map((name, i) =>
     }
     await press(p.locator(".kt-dl-modal button", { hasText: "Close" }));
 
+    step("a whole folder");
+    await run(`mkdir -p ~/exchange/site-${name}/de; echo hi > ~/exchange/site-${name}/de/index.html`);
+    await press(p.locator(".kt-bar button[title^='Download']"));
+    const folder = p.locator(".kt-dl-row", { hasText: `site-${name}` });
+    await folder.waitFor();
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/use-${name}-folder.png` });
+    if (!touch) {
+      const [zip] = await Promise.all([p.waitForEvent("download"), folder.locator(".kt-btn").click()]);
+      assert.equal(zip.suggestedFilename(), `site-${name}.zip`);
+    }
+    await press(folder.locator("button"));
+    await p.locator(".kt-dl-row", { hasText: "de" }).first().waitFor();
+    await press(p.locator(".kt-dl-modal button", { hasText: "Close" }));
+
     step("link, also when it goes over the edge");
     await p.evaluate(() => (window.open = (url) => ((window.opened ??= []).push(url), null)));
     const link = `https://example.invalid/${"way/".repeat(touch ? 20 : 45)}end`;

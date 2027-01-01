@@ -341,8 +341,8 @@
   text-align: left;
 }
 .kt-dl-row:last-child { border-bottom: 0; }
-button.kt-dl-row { cursor: pointer; }
-button.kt-dl-row:hover { background: var(--kt-surface-2); }
+.kt-dl-folder:hover { background: var(--kt-surface-2); }
+.kt-dl-folder button { display: flex; align-items: center; gap: inherit; flex: 1; min-width: 0; align-self: stretch; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .kt-dl-ico { flex: none; color: var(--kt-ink-3); }
 .kt-dl-ico.kt-dir { color: var(--kt-accent); }
 .kt-dl-name {
