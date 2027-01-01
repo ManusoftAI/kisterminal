@@ -328,6 +328,8 @@ export class Sessions {
       try {
         if (msg.t === "in" && typeof msg.d === "string") {
           session.pty.write(msg.d);
+        } else if (msg.t === "ping") {
+          sendJson(ws, { t: "pong" }); // a phone that wakes up asks whether the connection still exists
         } else if (msg.t === "dbg" && typeof msg.d === "string") {
           if (this.cfg.keyDebug) console.log("[keydebug]", msg.d.slice(0, 400));
         } else if (msg.t === "resize" && msg.cols && msg.rows) {

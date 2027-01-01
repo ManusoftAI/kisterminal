@@ -117,6 +117,7 @@ class FakeSocket {
   send(raw: string) {
     const msg = JSON.parse(raw);
     if (msg.t === "in") this.session?.shell.type(msg.d);
+    if (msg.t === "ping") this.emit({ t: "pong" });
     if (msg.t === "resize") this.session?.shell.resize(msg.cols, msg.rows);
   }
   close() {

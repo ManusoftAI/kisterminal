@@ -86,6 +86,8 @@ function View({ visible = true, menuItems = [], maximize = true, extraTabs = [],
   const [sessions, setSessions] = useState<TermSession[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Goes away by itself: a phone that wakes up often has no network for a moment. */
+  const [listError, setListError] = useState<string | null>(null);
   const [closing, setClosing] = useState<TermSession | null>(null);
   /**
    * Sessions this browser has open. tmux may know more, from SSH or from before
@@ -155,10 +157,11 @@ function View({ visible = true, menuItems = [], maximize = true, extraTabs = [],
     try {
       const list = await get<TermSession[]>("/sessions");
       setSessions(list);
+      setListError(null);
       setOpened((prev) => prev.filter((id) => list.some((s) => s.id === id)));
       setActiveId((cur) => (isExtra(cur) || list.some((s) => s.id === cur) ? cur : list[0]?.id ?? null));
     } catch (e) {
-      setError((e as Error).message);
+      setListError((e as Error).message);
     } finally {
       setLoaded(true);
     }
@@ -367,7 +370,7 @@ function View({ visible = true, menuItems = [], maximize = true, extraTabs = [],
         )}
       </div>
 
-      {error && <div className="kt-card kt-error">{error}</div>}
+      {(error ?? listError) && <div className="kt-card kt-error">{error ?? listError}</div>}
 
       {loaded && !sessions.length && !extraTabs.length && (
         <div className="kt-card kt-empty">

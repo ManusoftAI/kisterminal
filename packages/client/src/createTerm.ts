@@ -68,7 +68,7 @@ export function createTerm(host: HTMLElement, hooks: TermHooks): { term: Termina
   for (const prefix of ["?", undefined]) {
     term.parser.registerCsiHandler({ prefix, intermediates: "$", final: "p" }, ([mode]) => {
       const state = prefix && mode === 2026 ? (term.modes.synchronizedOutputMode ? 1 : 2) : 0; // 0 = unknown
-      hooks.input(`\x1b[${prefix ?? ""}${mode};${state}$y`);
+      hooks.typed(`\x1b[${prefix ?? ""}${mode};${state}$y`);
       return true;
     });
   }

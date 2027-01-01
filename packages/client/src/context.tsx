@@ -61,7 +61,12 @@ export function KisterminalProvider({ baseUrl = "/api/term", lang = "en", onUnau
     return {
       t,
       url,
-      get: <T,>(path: string) => request<T>(path),
+      // After a sleep a request can hang on a dead connection for minutes, and browsers open only six
+      get: <T,>(path: string) => {
+        const patience = new AbortController();
+        const timer = setTimeout(() => patience.abort(new Error(t.connectionLost)), 8000);
+        return request<T>(path, { signal: patience.signal }).finally(() => clearTimeout(timer));
+      },
       post: <T,>(path: string, body: unknown = {}) =>
         request<T>(path, {
           method: "POST",

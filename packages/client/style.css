@@ -189,14 +189,19 @@
 .kt-inner, .kt-host .xterm { height: 100%; }
 /* Black in xterm.css, shows below the last row */
 .kt-host .xterm .xterm-viewport { background-color: transparent !important; }
+/* Floats: in the layout it would resize the shell twice with every reconnect, and tmux loses the scroll position */
 .kt-status {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  z-index: 5;
+  pointer-events: none;
+  max-width: calc(100% - 28px);
   font-size: 12px;
   color: var(--kt-warning);
-  background: var(--kt-warning-soft);
+  background: linear-gradient(var(--kt-warning-soft), var(--kt-warning-soft)), var(--kt-surface-2);
   border-radius: 6px;
   padding: 4px 10px;
-  margin-bottom: 8px;
-  align-self: flex-start;
 }
 .kt-status.kt-ended { color: var(--kt-ink-3); background: var(--kt-surface-2); }
 /* Floats, so that it does not resize the shell */

@@ -112,6 +112,8 @@ test("a session: run, type, detach, adopt, kill", async () => {
   a.send({ t: "in", d: 'tty; stty size; echo "[$SECRET_PASSWORD]"\r' });
   await until(() => /\/dev\/(pts\/|ttys)\d+/.test(a.out) && a.out.includes("[]"), "terminal and clean environment");
   assert.ok(!a.out.includes("do-not-leak"));
+  a.send({ t: "ping" });
+  await until(() => a.msgs.some((m) => m.t === "pong"), "sign of life");
   a.send({ t: "resize", cols: 90, rows: 20 });
   a.send({ t: "in", d: "sleep 0.3; stty size\r" });
   await until(() => a.out.includes("20 90"), "resize");

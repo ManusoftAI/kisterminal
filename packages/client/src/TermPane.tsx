@@ -27,6 +27,9 @@ type Status = "connecting" | "open" | "closed" | "ended" | "detached";
 export const UPLOAD_EVENT = "kisterminal-upload";
 export const DOWNLOAD_EVENT = "kisterminal-download";
 
+/** Input older than this is not sent any more after a reconnect: nobody expects it then. */
+const HOLD_MS = 15_000;
+
 const dimmed = (text: string) => `\r\n\x1b[38;5;244m── ${text} ──\x1b[0m\r\n`;
 
 /**
@@ -52,6 +55,8 @@ export default function TermPane({ session, visible, onEnded }: {
   const retryRef = useRef(0);
   const endedRef = useRef(false);
   const everOpenRef = useRef(false);
+  /** What was typed while nobody knows whether the connection is still alive. null = it is. */
+  const heldRef = useRef<{ since: number; input: unknown[] } | null>(null);
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
   const ctrlRef = useRef(false);
@@ -69,8 +74,13 @@ export default function TermPane({ session, visible, onEnded }: {
   const [pasteOpen, setPasteOpen] = useState(false);
   const pasteBoxRef = useRef<HTMLTextAreaElement>(null);
 
-  const send = useCallback((msg: unknown) => {
+  const send = useCallback((msg: { t: string; d?: string; cols?: number; rows?: number }) => {
     const ws = wsRef.current;
+    const held = heldRef.current;
+    if (held && msg.t === "in") {
+      held.input.push(msg);
+      return;
+    }
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
   }, []);
 
@@ -230,27 +240,69 @@ export default function TermPane({ session, visible, onEnded }: {
   }, [send, doPaste, copySelection]);
 
   // --- WebSocket with automatic reconnect ---
+  //
+  // A phone that sleeps, or changes from Wi-Fi to mobile, loses the connection
+  // without the page being told: the socket still says OPEN and swallows all
+  // input. So ask the server when the page wakes up, and when it was silent.
   useEffect(() => {
     let closedByUs = false;
-    let retryTimer: number | undefined;
+    /** The next try, or the end of the patience with the current one. */
+    let timer: number | undefined;
+    const reconnectIn = (ms: number) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(connect, ms);
+    };
+    let started = 0;
+    let heard = 0;
+
+    /** The server has answered: send what was held back, unless it is too old to be expected. */
+    const alive = (ws: WebSocket) => {
+      window.clearTimeout(timer);
+      const held = heldRef.current;
+      heldRef.current = null;
+      if (held && Date.now() - held.since < HOLD_MS) held.input.forEach((m) => ws.send(JSON.stringify(m)));
+    };
+
+    const check = (woke: boolean) => {
+      if (closedByUs || endedRef.current) return;
+      const ws = wsRef.current;
+      if (ws?.readyState === WebSocket.OPEN) {
+        if (heldRef.current) return; // is being checked already
+        heldRef.current = { since: Date.now(), input: [] };
+        ws.send(JSON.stringify({ t: "ping" }));
+        reconnectIn(woke ? 2500 : 8000);
+      } else if (woke && Date.now() - started > 1000) {
+        connect(); // no patience left over from before the sleep
+      }
+    };
 
     const connect = () => {
-      if (endedRef.current) return;
+      if (closedByUs || endedRef.current) return;
+      started = Date.now();
+      reconnectIn(10_000);
       setStatus("connecting");
       const term0 = termRef.current;
       const size = term0 ? `&cols=${term0.cols}&rows=${term0.rows}` : "";
       const url = new URL(ktRef.current.url(`/ws?id=${encodeURIComponent(session.id)}${size}`), location.href);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
       const ws = new WebSocket(url.href);
+      const old = wsRef.current;
       wsRef.current = ws;
+      old?.close(); // a dead one reports its end much later, by then it must not count any more
 
       ws.onopen = () => {
+        if (wsRef.current !== ws) return;
+        reconnectIn(30_000); // until the history is here
         retryRef.current = 0;
         everOpenRef.current = true;
         setStatus("open");
       };
       ws.onmessage = (ev) => {
+        if (wsRef.current !== ws) return;
         const msg = JSON.parse(ev.data as string);
+        heard = Date.now();
+        if (msg.t === "attach" || msg.t === "pong") alive(ws);
+        else if (heldRef.current) reconnectIn(2500); // much output, the answer is still behind it
         const term = termRef.current;
         if (!term) return;
         const over = (status: Status, line: string) => {
@@ -287,7 +339,7 @@ export default function TermPane({ session, visible, onEnded }: {
         }
       };
       ws.onclose = () => {
-        if (closedByUs || endedRef.current) return;
+        if (wsRef.current !== ws || closedByUs || endedRef.current) return;
         retryRef.current += 1;
         // Never got through: the session no longer exists
         if (!everOpenRef.current && retryRef.current >= 3) {
@@ -297,15 +349,36 @@ export default function TermPane({ session, visible, onEnded }: {
           return;
         }
         setStatus("closed");
-        retryTimer = window.setTimeout(connect, Math.min(1000 * retryRef.current, 5000));
+        reconnectIn(Math.min(1000 * retryRef.current, 5000));
       };
       ws.onerror = () => ws.close();
     };
 
     connect();
+
+    const wake = () => {
+      if (!document.hidden) check(true);
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("pageshow", wake);
+    window.addEventListener("online", wake);
+    // iOS does not always fire these. But timers stand still in the sleep, so a gap tells it, too
+    let ticked = Date.now();
+    const ticker = window.setInterval(() => {
+      if (document.hidden) return;
+      const now = Date.now();
+      const slept = now - ticked > 6000;
+      ticked = now;
+      if (slept || now - heard > 20_000) check(slept);
+    }, 2000);
     return () => {
       closedByUs = true;
-      window.clearTimeout(retryTimer);
+      window.clearTimeout(timer);
+      window.clearInterval(ticker);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("pageshow", wake);
+      window.removeEventListener("online", wake);
+      heldRef.current = null;
       wsRef.current?.close();
       wsRef.current = null;
     };
