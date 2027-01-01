@@ -13,7 +13,8 @@ docker run -d --init --name "${name}" --hostname workshop -e KISTERMINAL_PASSWOR
   npm run demo >/dev/null 2>&1
   for port in $(seq 5478 5489); do
     export KISTERMINAL_CONFIG=/tmp/$port; mkdir -p $KISTERMINAL_CONFIG
-    echo "{\"tmuxSocket\": \"test$port\"}" > $KISTERMINAL_CONFIG/config.json
+    [ $port -ge 5486 ] && small=true || small=false # use.mjs minimizes tabs, the others have the default
+    echo "{\"tmuxSocket\": \"test$port\", \"minimizeTabs\": $small}" > $KISTERMINAL_CONFIG/config.json
     node app/cli.mjs setup --yes --no-service --port $port >/dev/null && node app/cli.mjs start &
   done
   wait' >/dev/null

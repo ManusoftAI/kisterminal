@@ -107,6 +107,10 @@ test("the settings: only for the owner, checked, menu without a restart", async 
   assert.deepEqual(await menu(), ["Only this"]);
   writeFileSync(configFile(), "{ broken");
   assert.throws(readConfig, /config\.json is not valid JSON/);
+  writeFileSync(configFile(), '{"minimizeTabs": "yes"}');
+  assert.throws(readConfig, /minimizeTabs/);
+  writeFileSync(configFile(), "{}");
+  assert.equal(readConfig().minimizeTabs, false);
   writeFileSync(configFile(), '{"port": "80"}');
   assert.throws(readConfig, /"port" has to be a number/);
   writeFileSync(configFile(), "{}");

@@ -21,6 +21,8 @@ export const DEFAULTS = {
   /** null = the user's normal tmux server, sessions from SSH show up too */
   tmuxSocket: "kisterminal",
   maxSessions: 8,
+  /** A button on each tab that makes it small, not on touch devices */
+  minimizeTabs: false,
   /** Addresses of a proxy that does not pass on the Host header */
   allowedOrigins: [],
 };
@@ -60,6 +62,7 @@ export function readConfig() {
   if (typeof c.listen !== "string" || !c.listen) wrong('"listen" has to be an address like "127.0.0.1"');
   if (!["auto", "en", "de"].includes(c.language)) wrong('"language" has to be "auto", "en" or "de"');
   if (!Number.isInteger(c.maxSessions) || c.maxSessions < 1) wrong('"maxSessions" has to be a number');
+  if (typeof c.minimizeTabs !== "boolean") wrong('"minimizeTabs" has to be true or false');
   if (!Array.isArray(c.allowedOrigins)) wrong('"allowedOrigins" has to be a list');
   return c;
 }

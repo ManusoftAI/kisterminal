@@ -1,6 +1,6 @@
 // Everything else one can do with the app, in all browsers: paste, files, links, the row of keys, tabs, sizes.
 import assert from "node:assert/strict";
-import { DEVICES, sleep, tell, text, until } from "./common.mjs";
+import { DEVICES, SHOTS, sleep, tell, text, until } from "./common.mjs";
 
 await Promise.all(Object.keys(DEVICES).map((name, i) =>
   tell("use", name, 5486 + i, async ({ p, context, press, focus, touch, run, see, shell, scrollUp }, step) => {
@@ -171,6 +171,44 @@ await Promise.all(Object.keys(DEVICES).map((name, i) =>
     await p.locator(".kt-tab.kt-sleeping", { hasText: first }).waitFor();
     await press(tab(first).locator("span"));
     await see("sleeper-42");
+
+    if (touch) {
+      step("no minimizing with a finger");
+      assert.equal(await p.locator(".kt-tab-min").count(), 0);
+      await p.evaluate((id) => localStorage.setItem("kisterminal-minimized", JSON.stringify([id])), first);
+      await p.reload();
+      await tab(first).waitFor();
+      assert.equal(await p.locator(".kt-minimized").count(), 0, "small, although nothing can be minimized here");
+      await press(tab(first).locator("span"));
+      await see("sleeper-42");
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/use-${name}-touch.png` });
+    } else {
+      step("minimize tabs and bring them back");
+      const min = (id) => press(tab(id).locator(".kt-tab-min"));
+      const small = (id) => p.locator(".kt-tab.kt-minimized", { hasText: id.slice(-4) });
+      const before = (await tab(first).boundingBox()).width;
+      await min(first);
+      await small(first).waitFor();
+      assert.ok((await small(first).boundingBox()).width < before / 2, "the tab did not shrink");
+      assert.equal(await active(), second);
+      assert.equal(await p.locator(".kt-modal").count(), 0);
+      await run("clear; echo other-$((40+2))");
+      await see("other-42");
+      await min(second);
+      await p.locator(".kt-empty", { hasText: "2 sessions" }).waitFor();
+      assert.equal(await p.locator(".kt-tab-min").count(), 0, "only open tabs can be minimized");
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/use-${name}-minimized.png` });
+      await p.reload();
+      await p.locator(".kt-empty", { hasText: "2 sessions" }).waitFor();
+      assert.equal(await p.locator(".kt-minimized").count(), 2, "forgotten after a reload");
+      await press(small(second));
+      await see("other-42");
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/use-${name}-one-small.png` });
+      await press(small(first));
+      await see("sleeper-42");
+      assert.equal(await p.locator(".kt-minimized").count(), 0);
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/use-${name}-tabs.png` });
+    }
 
     step("end a shell with the button and with exit");
     await menu(tab(first), "End");

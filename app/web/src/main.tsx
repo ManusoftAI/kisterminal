@@ -10,6 +10,7 @@ interface Session {
   loggedIn: boolean;
   language: "auto" | Lang;
   host?: string;
+  minimizeTabs?: boolean;
 }
 
 /** Address of the window with a single session: /?term=<id> */
@@ -49,6 +50,7 @@ function App() {
     <TerminalView
       lang={lang}
       maximize={false}
+      minimizeTabs={session.minimizeTabs}
       onUnauthorized={loggedOut}
       popupUrl={(id) => `/?term=${encodeURIComponent(id)}`}
       menuItems={[

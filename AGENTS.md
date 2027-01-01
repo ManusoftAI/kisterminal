@@ -28,7 +28,7 @@ One JSON file, `~/.config/kisterminal/config.json`, every key explained in [docs
 |---|---|
 | an entry in the "New" menu, for a project, an agent, an `ssh` | add it to `menu`, counts at once |
 | reach it from the phone | `kisterminal setup --yes --listen 0.0.0.0`, tell them what that means |
-| another port, folder, language, more shells | the key in `config.json`, then `kisterminal restart` |
+| another port, folder, language, more shells, a button to minimize tabs | the key in `config.json`, then `kisterminal restart` |
 | forgotten password | they run `kisterminal password` |
 | something does not work | `kisterminal status`, then `kisterminal logs`, and [docs/using.md](docs/using.md#if-something-is-wrong) |
 

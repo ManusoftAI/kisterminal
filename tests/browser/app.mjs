@@ -37,6 +37,7 @@ async function story(name, port, device) {
     await press(p.locator(".kt-new > .kt-btn"));
     await press(p.locator(".kt-new-menu button", { hasText: "Shell" }));
     await until("a new tab", async () => (await p.locator(".kt-tab").count()) === 2);
+    if (await p.locator(".kt-tab-min").count()) throw new Error("tabs can be minimized without the setting");
     await until("a prompt", async () => /[$#>%]/.test(await text(p)));
     await p.locator(".kt-pane:visible textarea.xterm-helper-textarea").focus();
     await p.keyboard.type(`echo ${name}-$((40+2))`);

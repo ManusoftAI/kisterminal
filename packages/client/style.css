@@ -135,8 +135,13 @@
 /* Runs on the host, this browser is not attached */
 .kt-tab.kt-sleeping { opacity: 0.62; border-style: dashed; }
 .kt-tab.kt-sleeping:hover { opacity: 1; }
+.kt-tab.kt-minimized { padding: 4px 7px; font-family: var(--kt-mono); font-size: 11px; }
 .kt-tab.kt-active { color: var(--kt-ink); border-bottom-color: var(--kt-accent); background: var(--kt-surface); }
-.kt-tab-x { opacity: 0.5; }
+.kt-tab-x, .kt-tab-min { opacity: 0.5; }
+/* At the foot of the ✕, like on a window; in the middle it looks too high next to the name */
+.kt-tab-min { display: inline-flex; }
+.kt-tab-min svg { transform: translateY(3px); }
+.kt-tab-min:hover { opacity: 1; }
 .kt-tab-x:hover { opacity: 1; color: var(--kt-critical); }
 
 .kt-new { position: relative; flex-shrink: 0; }

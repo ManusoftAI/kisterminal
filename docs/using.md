@@ -8,7 +8,8 @@ Every tab is a session, a shell that runs on your computer in tmux. What you see
 |---|---|
 | **New** | opens a shell, or a shell with a command typed into it. The entries are [yours](settings.md#the-new-menu). |
 | Close the browser, lose the connection | the session goes on, the page connects again by itself |
-| **✕ → Detach** | closes the tab, the session goes on in the background; its tab stays dimmed, a click picks it up |
+| **–** on the tab, if [`minimizeTabs`](settings.md#all-settings) is on | minimizes the terminal: its tab shrinks to the last characters of the name, the one used before comes up, and the shell goes on in the background. A click brings it back. Other devices keep showing it. |
+| **✕ → Detach** | the same, but for every device that shows the session |
 | **✕ → End**, or `exit` | really ends it, with everything that runs in it |
 | Open it on a second device | both show the same and both can type. The size follows the one used last. |
 

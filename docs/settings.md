@@ -33,6 +33,7 @@ The first setup finds Claude Code, Codex, Gemini CLI and OpenCode by itself.
 | `menu` | what setup found | see above |
 | `exchangeDir` | `"exchange"` | folder for files, inside the home folder |
 | `maxSessions` | `8` | how many shells may be open |
+| `minimizeTabs` | `false` | `true` adds a button to each tab that makes it small, see [Using it](using.md#tabs-and-sessions). Not on touch devices. |
 | `tmuxSocket` | `"kisterminal"` | the tmux server for the shells. `null` takes your normal one: sessions you start over SSH show up here too, but tmux then also gets the settings of kisterminal, without status bar and prefix key |
 | `allowedOrigins` | `[]` | for a proxy that changes the host name, see below |
 

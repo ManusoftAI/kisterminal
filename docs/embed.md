@@ -62,6 +62,7 @@ Put it into a flex column with a height. Hide it with `visible` instead of takin
 | `extraTabs` | tabs that are no shells, for example a remote desktop |
 | `popupUrl` | address of a page with `<TerminalPopup id={…} />`; adds the button for a window of its own |
 | `maximize` | `false` takes away the button that fills the window |
+| `minimizeTabs` | `true` adds a button to each tab that makes it small, not on touch devices |
 | `ref` | `activate(id)`, `newSession(title, command, cwd)`, `showError(text)` |
 
 Colours are CSS variables, `--kt-accent` and others at the top of [`style.css`](../packages/client/style.css).

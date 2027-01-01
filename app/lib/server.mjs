@@ -45,7 +45,7 @@ export function createApp(config, { getSecret = readSecret } = {}) {
     res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(JSON.stringify(body));
   };
-  const session = (loggedIn) => ({ loggedIn, language: config.language, ...(loggedIn && { host: hostname() }) });
+  const session = (loggedIn) => ({ loggedIn, language: config.language, ...(loggedIn && { host: hostname(), minimizeTabs: config.minimizeTabs }) });
 
   async function api(req, res, path) {
     if (path === "/api/session" && req.method === "GET") {

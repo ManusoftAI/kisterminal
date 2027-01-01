@@ -2,7 +2,7 @@ import {
   forwardRef, Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState, type ForwardedRef, type ReactNode,
 } from "react";
 import {
-  Plus, X, TerminalSquare, RefreshCw, Moon, Unplug,
+  Plus, Minus, X, TerminalSquare, RefreshCw, Moon, Unplug,
   Maximize2, Minimize2, Expand, Shrink, ExternalLink, Paperclip, Download,
 } from "lucide-react";
 import { useKisterminal, KisterminalProvider, type KisterminalOptions } from "./context.js";
@@ -56,6 +56,8 @@ export interface TerminalViewProps extends KisterminalOptions {
   menuItems?: MenuItem[];
   /** false = no "Maximize" button, for pages where the view fills the window anyway. */
   maximize?: boolean;
+  /** true = a button on each tab that makes it small. Not on touch devices, too small for a finger. */
+  minimizeTabs?: boolean;
   extraTabs?: ExtraTab[];
   /**
    * Address of a page that shows <TerminalPopup id> for this session. Without it
@@ -77,9 +79,22 @@ const TerminalView = forwardRef<TerminalHandle, TerminalViewProps>(function Term
 });
 export default TerminalView;
 
+const MINIMIZED_KEY = "kisterminal-minimized";
+function loadMinimized(): string[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(MINIMIZED_KEY) ?? "[]");
+    return Array.isArray(list) ? list.filter((x) => typeof x === "string") : [];
+  } catch {
+    return []; // storage blocked or broken
+  }
+}
+
+/** What is left of the name on a minimized tab. Our names end in four characters that tell them apart. */
+const shortName = (title: string) => /-([^-]{1,4})$/.exec(title)?.[1] ?? title.slice(0, 4);
+
 const isExtra = (id: string | null) => !!id && id.includes(":");
 
-function View({ visible = true, menuItems = [], maximize = true, extraTabs = [], popupUrl, children, handle }: TerminalViewProps & {
+function View({ visible = true, menuItems = [], maximize = true, minimizeTabs = false, extraTabs = [], popupUrl, children, handle }: TerminalViewProps & {
   handle: ForwardedRef<TerminalHandle>;
 }) {
   const { t, get, post, time, user, host, exchangeDir } = useKisterminal();
@@ -92,9 +107,19 @@ function View({ visible = true, menuItems = [], maximize = true, extraTabs = [],
   /**
    * Sessions this browser has open. tmux may know more, from SSH or from before
    * a restart. Those are picked up on click only, otherwise every visit of the
-   * page would grab all of them.
+   * page would grab all of them. The one used last is at the end.
    */
   const [opened, setOpened] = useState<string[]>([]);
+  /** Not open either, and the tab is small. Remembered, so that a reload does not blow them up again. */
+  const canMinimize = minimizeTabs && !isTouch();
+  const [minimized, setMinimized] = useState(() => (canMinimize ? loadMinimized() : []));
+  useEffect(() => {
+    try {
+      localStorage.setItem(MINIMIZED_KEY, JSON.stringify(minimized));
+    } catch {
+      /* then only until the next reload */
+    }
+  }, [minimized]);
   const [loaded, setLoaded] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const [maximized, setMaximized] = useState(false);
@@ -158,7 +183,9 @@ function View({ visible = true, menuItems = [], maximize = true, extraTabs = [],
       const list = await get<TermSession[]>("/sessions");
       setSessions(list);
       setListError(null);
-      setOpened((prev) => prev.filter((id) => list.some((s) => s.id === id)));
+      const alive = (prev: string[]) => (prev.every((id) => list.some((s) => s.id === id)) ? prev : prev.filter((id) => list.some((s) => s.id === id)));
+      setOpened(alive);
+      setMinimized(alive);
       setActiveId((cur) => (isExtra(cur) || list.some((s) => s.id === cur) ? cur : list[0]?.id ?? null));
     } catch (e) {
       setListError((e as Error).message);
@@ -183,19 +210,29 @@ function View({ visible = true, menuItems = [], maximize = true, extraTabs = [],
     get<Launcher[]>("/launchers").then(setLaunchers).catch((e: Error) => newMenu && setError(e.message));
   }, [get, newMenu]);
 
-  /** At first sight open the newest session, so the shell is back after a restart. */
+  /** At first sight open the newest session that is not minimized, so the shell is back after a restart. */
   const autoOpened = useRef(false);
   useEffect(() => {
     if (autoOpened.current || !visible || !sessions.length) return;
     autoOpened.current = true;
-    const newest = sessions[sessions.length - 1];
+    const newest = sessions.filter((s) => !minimized.includes(s.id)).pop();
+    if (!newest) return;
     setOpened((prev) => (prev.includes(newest.id) ? prev : [...prev, newest.id]));
     setActiveId((cur) => (isExtra(cur) ? cur : newest.id));
-  }, [visible, sessions]);
+  }, [visible, sessions, minimized]);
 
   const openSession = (id: string) => {
-    if (!isExtra(id)) setOpened((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    if (!isExtra(id)) setOpened((prev) => [...prev.filter((o) => o !== id), id]);
+    setMinimized((prev) => prev.filter((m) => m !== id));
     setActiveId(id);
+  };
+
+  /** Puts a terminal away in this browser only, other devices keep showing it. Then comes the one used before. */
+  const minimize = (id: string) => {
+    const rest = opened.filter((o) => o !== id);
+    setOpened(rest);
+    setMinimized((prev) => [...prev.filter((m) => m !== id), id]);
+    if (id === activeId) setActiveId(rest[rest.length - 1] ?? extraTabs[extraTabs.length - 1]?.id ?? id);
   };
 
   const newSession = async (title: string, run?: string, cwd?: string) => {
@@ -245,6 +282,7 @@ function View({ visible = true, menuItems = [], maximize = true, extraTabs = [],
    * two windows on one session would fight over its size.
    */
   const active = sessions.find((s) => s.id === activeId && opened.includes(s.id)) ?? null;
+  const asleep = sessions.filter((s) => !opened.includes(s.id)).length;
   const popOut = (s: TermSession) => {
     if (!window.open(popupUrl!(s.id), `term-${s.id}`, "popup,width=1100,height=720")) {
       setError(t.popupBlocked);
@@ -276,6 +314,18 @@ function View({ visible = true, menuItems = [], maximize = true, extraTabs = [],
         <div className="kt-tabs">
           {sessions.map((s) => {
             const isOpen = opened.includes(s.id);
+            if (!isOpen && minimized.includes(s.id)) {
+              return (
+                <button
+                  key={s.id}
+                  className="kt-tab kt-sleeping kt-minimized"
+                  onClick={() => openSession(s.id)}
+                  title={`${s.title} · ${t.since(s.cwd, time(s.createdAt))} · ${t.sleeping}`}
+                >
+                  {shortName(s.title)}
+                </button>
+              );
+            }
             return (
               <button
                 key={s.id}
@@ -285,6 +335,18 @@ function View({ visible = true, menuItems = [], maximize = true, extraTabs = [],
               >
                 {!isOpen && <Moon size={11} />}
                 <span>{s.title}</span>
+                {isOpen && canMinimize && (
+                  <span
+                    className="kt-tab-min"
+                    title={t.minimize}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      minimize(s.id);
+                    }}
+                  >
+                    <Minus size={13} />
+                  </span>
+                )}
                 {closeX(() => setClosing(s))}
               </button>
             );
@@ -396,9 +458,9 @@ function View({ visible = true, menuItems = [], maximize = true, extraTabs = [],
         <Fragment key={x.id}>{x.render({ visible: visible && x.id === activeId, toolSlot })}</Fragment>
       ))}
 
-      {loaded && sessions.length > 0 && !opened.length && !extraTabs.length && (
+      {loaded && asleep > 0 && !active && !extraTabs.some((x) => x.id === activeId) && (
         <div className="kt-card kt-empty">
-          <div>{t.background(sessions.length)}</div>
+          <div>{t.background(asleep)}</div>
           <div className="kt-muted">{t.backgroundHint}</div>
         </div>
       )}
