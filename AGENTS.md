@@ -69,8 +69,9 @@ browser ── TerminalView (packages/client) ──fetch, WebSocket──▶ cr
 | sessions, tmux, WebSocket | `packages/server/src/terminal.ts`, `config/tmux.conf` | `packages/server/test` |
 | upload and download | `packages/server/src/exchange.ts` | `packages/server/test` |
 | tabs, bar, menus | `packages/client/src/TerminalView.tsx` | `tests/browser` |
-| one terminal: connection, size, touch, row of keys | `TermPane.tsx`, `createTerm.ts` | `tests/browser` |
-| links | `links.ts` | none yet, try them by hand |
+| one terminal: connection, size, touch, row of keys | `TermPane.tsx`, `createTerm.ts` | `tests/browser/use.mjs` |
+| what happens when a phone wakes up or the network changes | `check` in `TermPane.tsx` | `tests/browser/wake.mjs` |
+| links | `links.ts` | `tests/browser/use.mjs` |
 | frames and copy buttons | `codeBlocks.ts` (finding, without DOM), `CodeFrames.tsx` (drawing) | `packages/client/test` |
 | what users read, a new language | `i18n.tsx`; the login: `app/web/src/Login.tsx` | the compiler finds what is missing |
 | icons of the menu | `packages/client/src/launchers.tsx`, `packages/server/src/launchers.ts` | `packages/server/test` |
@@ -92,7 +93,7 @@ Only Docker is needed, no Node.js on the computer:
 
 ```
 docker build -t kisterminal-dev . && docker run --rm --init kisterminal-dev npm test     all tests without a browser, 1 minute
-tests/browser/run.sh [folder for pictures]                app and demo in Chrome, Firefox and Safari's engine, 1 minute
+tests/browser/run.sh [folder for pictures]                app and demo in Chrome, Firefox and Safari's engine, 5 minutes
 tests/install.sh ubuntu:24.04 debian:12                   what is committed, installed like a new user does it
 docs/film/make.sh                                         film and pictures, 5 minutes
 ./pack.sh <folder>                                        both packages as .tgz
@@ -117,6 +118,9 @@ With Node.js 22 or newer: `npm ci && npm run build && npm test`, and `npm run de
 - `tmux.conf` counts for the whole tmux server and is read when it starts. For one that runs: `tmux -L kisterminal source-file ~/.cache/kisterminal/tmux.conf`.
 - Scrolling sends PageUp and PageDown with a modifier to tmux. Without `assume-paste-time 0` fast swipes arrive as pasted text.
 - Over `http://` there is no `navigator.clipboard`. Test copying with an address other than `localhost`.
+- **An open WebSocket may be dead.** iOS cuts it in the sleep and tells nobody: `readyState` stays OPEN and input vanishes. Requests can hang in the same way.
+- Nothing above the terminal may appear and disappear in the layout: every change of height makes tmux redraw and lose the scroll position.
+- Without `minimum-scale=1` in the viewport `<meta>` WebKit zooms out when the phone is turned, the page grows with it, and so on. Zooming in still works.
 - On iOS a screen keyboard changes only the visual viewport, hence `--kt-viewport-height`.
 - `oscLinkAt` in `links.ts` and the part for iPhone Mirroring in `createTerm.ts` use the insides of xterm.js, so its version is pinned.
 - Nobody here has a Mac: `mac` in the GitHub tests is the only one that tries it, look at it after every push.

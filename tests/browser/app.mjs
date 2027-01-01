@@ -2,18 +2,7 @@
 // Started by run.sh, with a server for each browser.
 import assert from "node:assert/strict";
 import * as pw from "playwright";
-
-const { PASSWORD, SHOTS } = process.env;
-const text = (p) => p.evaluate(() => [...document.querySelectorAll(".xterm-rows > div")].filter((r) => r.offsetParent).map((r) => r.textContent).join("\n"));
-const until = async (what, fn, ms = 45000) => {
-  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) if (await fn()) return;
-  throw new Error(`waited in vain: ${what}`);
-};
-// Without WebGL the rows are text in the page and can be read
-const noWebgl = () => {
-  const real = HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getContext = function (type, ...a) { return /webgl/.test(type) ? null : real.call(this, type, ...a); };
-};
+import { DEVICES, noWebgl, PASSWORD, SHOTS, text, until } from "./common.mjs";
 
 async function story(name, port, device) {
   const url = `http://localhost:${port}`;
@@ -85,10 +74,4 @@ async function story(name, port, device) {
     await browser.close();
   }
 }
-const D = pw.devices;
-await Promise.all([
-  story("chromium-desktop", 5478, { viewport: { width: 1200, height: 750 } }),
-  story("firefox-desktop", 5479, { viewport: { width: 1200, height: 750 } }),
-  story("webkit-iphone", 5480, D["iPhone 13"]),
-  story("chromium-pixel", 5481, D["Pixel 7"]),
-]);
+await Promise.all(Object.entries(DEVICES).map(([name, device], i) => story(name, 5478 + i, device)));
