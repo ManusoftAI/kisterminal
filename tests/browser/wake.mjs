@@ -73,6 +73,7 @@ await Promise.all(Object.keys(DEVICES).map((name, i) => {
 
     step("output while asleep");
     await run("sleep 3; echo meanwhile-$((40+2))");
+    await sleep(700); // Enter has to get through before the network goes
     net.sleep();
     await sleep(4000);
     assert.ok(!(await text(p)).includes("meanwhile-42"));
